@@ -1,0 +1,6 @@
+# QA artifacts & local runtime
+qa/
+node_modules/
+*.log
+.DS_Store
+.env

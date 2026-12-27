@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, follow" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+  <title>НОЧНОЙ КОД // UPLINK v0.2 — Симулятор информатики и хакинга</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-screen="phone">
+  <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+
+  <!-- Глобальная верхняя панель состояния -->
+  <header id="global-hud" aria-label="Статус дня и персонажа">
+    <div class="hud-left">
+      <span id="hud-day" class="hud-pill hud-day">Вт, 1 сен</span>
+      <span id="hud-time" class="hud-pill hud-time">07:30</span>
+      <span id="hud-money" class="hud-pill hud-money">500 ₽</span>
+      <span id="hud-debt" class="hud-pill hud-debt" hidden>Долг: 0 ₽</span>
+    </div>
+    <div class="hud-stats">
+      <span id="hud-sleep" class="hud-pill">Сон 85</span>
+      <span id="hud-hunger" class="hud-pill">Сыт 80</span>
+      <span id="hud-stress" class="hud-pill">Стр 10</span>
+      <span id="hud-gpa" class="hud-pill">Балл 5.0</span>
+      <span id="hud-alert" class="hud-pill hud-heat">ALERT 0%</span>
+      <span id="hud-cyber" class="hud-pill hud-cyber">HEAT 0%</span>
+    </div>
+    <nav class="hud-nav" aria-label="Переключение POV-экранов">
+      <button id="nav-phone" class="nav-btn active" type="button">📱 Смартфон</button>
+      <button id="nav-school" class="nav-btn" type="button">🖥️ Школа</button>
+      <button id="nav-bench" class="nav-btn" type="button">🔧 Верстак</button>
+      <button id="nav-bios" class="nav-btn" type="button" hidden>⚙️ BIOS</button>
+      <button id="nav-pc" class="nav-btn" type="button" hidden>💻 CYBER-OS</button>
+      <button id="btn-mute" class="nav-btn nav-icon" type="button" title="Звук">🔊</button>
+      <button id="btn-reset" class="nav-btn nav-icon" type="button" title="Новая игра">↺</button>
+    </nav>
+  </header>
+
+  <div id="toast-bar" class="toast-bar" aria-live="polite" hidden></div>
+
+  <main id="pov-stage">
+    <!-- ==================== 1. СМАРТФОН (ХАБ) ==================== -->
+    <section id="view-phone" class="pov-view" aria-label="Смартфон — карманный хаб">
+      <div class="phone-shell">
+        <div class="phone-notch">
+          <span id="phone-carrier">UPLINK-4G · 10-Б</span>
+          <span id="phone-mode-badge" class="mode-badge">СТАНДАРТ</span>
+          <span id="phone-level-badge">LVL 1 (0 SP)</span>
+        </div>
+
+        <div class="phone-app-tabs" role="tablist">
+          <button class="app-tab active" data-app="diary" type="button">📅 Дневник</button>
+          <button class="app-tab" data-app="wallet" type="button">₽ Банк</button>
+          <button class="app-tab" data-app="messenger" type="button">💬 Чаты</button>
+          <button class="app-tab" data-app="market" type="button">🛒 Маркет</button>
+          <button class="app-tab" data-app="profile" type="button">⚡ Перки</button>
+          <button class="app-tab" data-app="netterm" type="button">_&gt; NetTerm</button>
+        </div>
+
+        <div class="phone-body">
+          <!-- APP: ДНЕВНИК И ДЕЙСТВИЯ -->
+          <div id="app-diary" class="phone-app"></div>
+          <!-- APP: КОШЕЛЁК И ДОЛГИ -->
+          <div id="app-wallet" class="phone-app" hidden></div>
+          <!-- APP: МЕССЕНДЖЕР И ПОДРАБОТКИ -->
+          <div id="app-messenger" class="phone-app" hidden></div>
+          <!-- APP: МАРКЕТ (ТЕХНОБАЙТ / БАРАХОЛКА / РАДИОРЫНОК) -->
+          <div id="app-market" class="phone-app" hidden></div>
+          <!-- APP: ПРОФИЛЬ, ПЕРКИ, ИНВЕНТАРЬ И POST -->
+          <div id="app-profile" class="phone-app" hidden></div>
+          <!-- APP: NETTERM LITE -->
+          <div id="app-netterm" class="phone-app" hidden>
+            <div class="netterm-box">
+              <div class="netterm-head">NetTerm Lite v0.4 · Mobile Shell (RAM: 512 МБ)</div>
+              <div id="netterm-out" class="netterm-out"></div>
+              <div class="netterm-input-row">
+                <input id="netterm-in" type="text" placeholder="help / ping / decode / chats / status" autocomplete="off" />
+                <button id="netterm-send" class="btn btn-primary" type="button">RUN</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. ШКОЛА-ОС 98 (ЭЛТ) ==================== -->
+    <section id="view-school" class="pov-view" hidden aria-label="Школьный ЭЛТ-монитор — Школа-ОС 98">
+      <div class="crt-bezel">
+        <div class="crt-sticky">
+          <strong>10-Б · ФРП 1.1</strong><br />
+          Смотри за Марьей Ивановной!<br />
+          <code>Шпора</code> только когда отвернулась.
+        </div>
+        <div class="crt-screen">
+          <div class="win98-titlebar">
+            <span id="school-win-title">Школа-ОС 98 — Кабинет 304</span>
+            <div class="teacher-gaze" id="teacher-gaze">👁️ Марья Ивановна смотрит</div>
+          </div>
+          <div id="school-content" class="win98-content"></div>
+          <div class="win98-taskbar">
+            <span><strong>Пуск</strong> | Информатика 10 кл.</span>
+            <span id="school-timer-badge">Урок активен</span>
+          </div>
+        </div>
+        <div class="crt-chin">
+          <span class="crt-led"></span>
+          <span>ЭЛЕКТРОНИКА-CRT 15" · ПЕНТИУМ-II 266 МГц</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. ВЕРСТАК (СБОРКА / РЕМОНТ ПК) ==================== -->
+    <section id="view-bench" class="pov-view" hidden aria-label="Верстак сборки и ремонта ПК">
+      <div class="bench-wrap">
+        <div class="bench-header">
+          <div>
+            <h2 id="bench-title">Верстак: Корпус mATX (Свой ПК)</h2>
+            <div id="bench-subtitle" class="muted">Собери совместимые узлы, нанеси термопасту, подключи кабели и нажми POWER ON.</div>
+          </div>
+          <div class="bench-power-bar">
+            <span id="bench-tdp-badge" class="pill">TDP: 0W</span>
+            <span id="bench-noise-badge" class="pill">Шум: 0 дБ</span>
+            <button id="btn-bench-power" class="btn btn-power" type="button">⏻ POWER ON</button>
+          </div>
+        </div>
+
+        <div class="bench-tools" role="toolbar" aria-label="Инструменты верстака">
+          <button class="tool-btn active" data-tool="screwdriver" type="button">🪛 Отвёртка (Сборка)</button>
+          <button class="tool-btn" data-tool="loupe" type="button">🔍 Лупа</button>
+          <button class="tool-btn" data-tool="multimeter" type="button">📟 Мультиметр</button>
+          <button class="tool-btn" data-tool="paste" type="button">🧴 Термопаста (<span id="tool-paste-cnt">0</span>)</button>
+          <button class="tool-btn" data-tool="air" type="button">💨 Воздух (<span id="tool-air-cnt">0</span>)</button>
+          <button class="tool-btn" data-tool="wiring" type="button">🔌 Кабели (Wiring)</button>
+        </div>
+
+        <div id="bench-log" class="bench-log" aria-live="polite">Верстак готов. Выбери инструмент и нажми на слот или деталь.</div>
+
+        <div class="bench-grid">
+          <div id="bench-case" class="bench-case"></div>
+          <div id="bench-side" class="bench-side"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. ЭКРАН BIOS SETUP ==================== -->
+    <section id="view-bios" class="pov-view" hidden aria-label="Экран BIOS Setup">
+      <div class="bios-screen">
+        <div class="bios-title">AMIBIOS (C) 2026 PEDOBRAZ HARDWARE SETUP UTILITY</div>
+        <div id="bios-body" class="bios-body"></div>
+        <div class="bios-footer">
+          <span>F10: Save &amp; Boot CYBER-OS</span>
+          <span>ESC: Выключить и вернуться на верстак</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. ДОМАШНИЙ ПК (CYBER-OS + UPLINK) ==================== -->
+    <section id="view-pc" class="pov-view" hidden aria-label="Домашний ПК — CYBER-OS и Uplink">
+      <div class="cyber-desktop">
+        <header class="cyber-topbar">
+          <div class="cyber-brand">
+            <span class="cyber-tag">CYBER-OS // UPLINK</span>
+            <span id="pc-hw-summary" class="muted"></span>
+          </div>
+          <div class="cyber-tabs">
+            <button class="pc-tab active" data-pctab="uplink" type="button">🌐 UPLINK &amp; Python</button>
+            <button class="pc-tab" data-pctab="browser" type="button">📘 Справочник</button>
+            <button id="btn-pc-shutdown" class="btn btn-sm" type="button">⏻ Выключить ПК</button>
+          </div>
+        </header>
+
+        <div class="cyber-workspace">
+          <!-- Постоянный виджет Диспетчера задач (RAM / CPU / TEMP / kill -9) -->
+          <aside class="taskmgr-panel" aria-label="Диспетчер задач CYBER-OS">
+            <div class="panel-head">
+              <span>Диспетчер задач</span>
+              <span id="tm-status-badge" class="pill">OK</span>
+            </div>
+            <div class="tm-meters">
+              <div class="tm-meter">
+                <div class="tm-row"><span>RAM</span><span id="tm-ram-text">0 / 0 ГБ</span></div>
+                <div class="bar"><div id="tm-ram-fill" class="bar-fill"></div></div>
+              </div>
+              <div class="tm-meter">
+                <div class="tm-row"><span>CPU</span><span id="tm-cpu-text">0%</span></div>
+                <div class="bar"><div id="tm-cpu-fill" class="bar-fill"></div></div>
+              </div>
+              <div class="tm-meter">
+                <div class="tm-row"><span>TEMP CPU</span><span id="tm-temp-text">40°C</span></div>
+              </div>
+            </div>
+            <div id="tm-proc-list" class="tm-proc-list"></div>
+          </aside>
+
+          <!-- Основная область: UPLINK или Браузер -->
+          <div id="pc-tab-uplink" class="pc-main-area">
+            <div class="uplink-top-row">
+              <div class="cyber-panel map-panel">
+                <div class="panel-head">
+                  <span>Bounce Map (прокси-маршрут)</span>
+                  <span id="uplink-trace-badge" class="pill">TRACE: 0%</span>
+                </div>
+                <canvas id="net-canvas" width="520" height="190" aria-label="Карта сетевых узлов"></canvas>
+                <div class="map-controls">
+                  <button id="btn-uplink-connect" class="btn btn-primary btn-sm" type="button">ПОДКЛЮЧИТЬСЯ</button>
+                  <button id="btn-wipe-v1" class="btn btn-warn btn-sm" type="button" hidden>Затереть InterNIC (v1)</button>
+                  <button id="btn-wipe-v2" class="btn btn-ok btn-sm" type="button" hidden>Подменить InterNIC (v2)</button>
+                  <span id="uplink-credits-pill" class="pill">0 ¢</span>
+                </div>
+              </div>
+
+              <div class="cyber-panel contracts-panel">
+                <div class="panel-head">
+                  <span>Контракты и Чёрный рынок</span>
+                  <div class="mini-tabs">
+                    <button id="utab-contracts" class="mini-tab active" type="button">Контракты</button>
+                    <button id="utab-soft" class="mini-tab" type="button">Софт</button>
+                  </div>
+                </div>
+                <div id="uplink-contracts-list" class="scroll-box"></div>
+                <div id="uplink-soft-list" class="scroll-box" hidden></div>
+              </div>
+            </div>
+
+            <div class="cyber-panel ide-panel">
+              <div class="panel-head">
+                <span id="uplink-mission-title">Контракт 01</span>
+                <span id="uplink-steps-limit" class="muted">Лимит CPU: 350 шагов</span>
+              </div>
+              <div id="uplink-mission-brief" class="brief-box"></div>
+              <textarea id="uplink-code" class="cyber-code" spellcheck="false" aria-label="Редактор Python эксплойта"></textarea>
+              <div class="ide-actions">
+                <button id="btn-uplink-run" class="btn btn-ok btn-sm" type="button">▶ Запустить Python (0.3 ГБ)</button>
+                <button id="btn-uplink-brute" class="btn btn-warn btn-sm" type="button">⚡ BioBrute v3 (1.4 ГБ)</button>
+                <button id="btn-uplink-hint" class="btn btn-sm" type="button">? Подсказка</button>
+                <button id="btn-uplink-tpl" class="btn btn-sm" type="button">↺ Шаблон</button>
+              </div>
+              <div id="uplink-console" class="cyber-console" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div id="pc-tab-browser" class="pc-main-area" hidden>
+            <div class="cyber-panel" style="padding:14px;">
+              <h3>Справочник CYBER-OS &amp; ФРП 10–11 класс</h3>
+              <p class="muted">Открыт процесс Browser (1.0 ГБ RAM). Если памяти не хватает — закрой его кнопкой <code>kill -9</code> в Диспетчере задач.</p>
+              <div id="pc-browser-docs"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== ОВЕРЛЕЙ ВЫБОРА РЕЖИМА (СТАРТ) ==================== -->
+  <div id="modal-mode" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mode-title">
+    <div class="modal-card">
+      <div class="modal-tag">НОЧНОЙ КОД // UPLINK v0.2</div>
+      <h1 id="mode-title">1 сентября 2026. Выбери режим игры</h1>
+      <p class="muted">
+        Днём — десятиклассник на «Школа-ОС 98» (ФРП 1.1). Ночью — сборка ПК на верстаке и выход в сеть Сопротивления против BioSynth Corp.
+      </p>
+      <div class="mode-grid">
+        <button id="btn-mode-standard" class="mode-card" type="button">
+          <strong>🛡️ Стандарт</strong>
+          <span>Автосейв каждое утро в 07:30. При Game Over можно откатиться к началу дня.</span>
+        </button>
+        <button id="btn-mode-hardcore" class="mode-card mode-card--hard" type="button">
+          <strong>💀 Хардкор (Ironman)</strong>
+          <span>1 жизнь, пермадез, бейдж в Паспорте ПедОбраза и рейтинг ×1.5.</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ОВЕРЛЕЙ НОЧНОГО СТЕЛСА (BOSS KEY) ==================== -->
+  <div id="modal-stealth" class="modal-backdrop modal-stealth" hidden role="alertdialog" aria-modal="true">
+    <div class="stealth-card">
+      <div class="stealth-light"></div>
+      <h2>👣 ШАГИ В КОРИДОРЕ! СВЕТ ПОД ДВЕРЬЮ!</h2>
+      <p>Родители идут проверить, спишь ли ты! Нажми кнопку или <strong>[ПРОБЕЛ]</strong> до конца таймера!</p>
+      <div class="bar"><div id="stealth-timer-fill" class="bar-fill bar-danger"></div></div>
+      <button id="btn-boss-key" class="btn btn-power btn-lg" type="button">[ПРОБЕЛ] ПРИТВОРИТЬСЯ СПЯЩИМ</button>
+    </div>
+  </div>
+
+  <!-- ==================== ОВЕРЛЕЙ GAME OVER ==================== -->
+  <div id="modal-gameover" class="modal-backdrop" hidden role="alertdialog" aria-modal="true">
+    <div class="modal-card modal-card--danger">
+      <div class="modal-tag">GAME OVER</div>
+      <h2 id="go-title">ИГРА ОКОНЧЕНА</h2>
+      <p id="go-reason"></p>
+      <div id="go-stats" class="go-stats"></div>
+      <div class="go-actions">
+        <button id="btn-go-rollback" class="btn btn-primary" type="button" hidden>↺ Переиграть день (Автосейв)</button>
+        <button id="btn-go-restart" class="btn btn-danger" type="button">Начать 1 сентября заново</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Скрипты в строгом порядке зависимостей -->
+  <script src="data/parts.js"></script>
+  <script src="data/calendar.js"></script>
+  <script src="data/jobs.js"></script>
+  <script src="engine/py-mini.js"></script>
+  <script src="engine/audio.js"></script>
+  <script src="engine/pc_sim.js"></script>
+  <script src="engine/state.js"></script>
+  <script src="uplink_v1.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
