@@ -3,5 +3,48 @@
   "title": "Uplink — НОЧНОЙ КОД",
   "version": "0.2.0",
   "genre": "investigation",
-  "entry": "game/index.html"
+  "entry": "game/index.html",
+  "play": {
+    "mode": "open",
+    "steps": [
+      {
+        "click": "#btn-mode-standard",
+        "expect": "Городской эфир",
+        "alsoVisible": [
+          "Идти в школу",
+          "500 ₽"
+        ]
+      },
+      {
+        "click": "[data-eat='buffet']",
+        "expect": "350 ₽",
+        "alsoVisible": [
+          "07:50"
+        ]
+      },
+      {
+        "click": "[data-app='wallet']",
+        "expect": "История операций",
+        "alsoVisible": [
+          "Баланс кошелька"
+        ]
+      },
+      {
+        "click": "[data-app='messenger']",
+        "expect": "Входящие",
+        "alsoVisible": [
+          "Мама"
+        ]
+      },
+      {
+        "click": "#nav-school",
+        "expect": "Информатика · 407",
+        "alsoVisible": [
+          "08:30",
+          "Архитектура фон Неймана и шины ПК",
+          "Подсмотреть шпаргалку"
+        ]
+      }
+    ]
+  }
 }

@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "path": "hall.webp",
+      "kind": "background",
+      "anchor": true,
+      "source": {
+        "kind": "generated",
+        "license": "own",
+        "provider": "OpenAI image_gen",
+        "prompt": "Use case: stylized-concept. Create spectacular ORIGINAL clean high-key AAA narrative game environment key art, cinematic very wide 16:9 full-bleed, single scene, no graphics overlay, no title. A fictional immaculately refurbished municipal high school in Moscow in 2026, seen from a student's eye level in its fourth-floor corridor. An eerily utopian, beautiful, optimistic place of perfect order bathed in brilliant September morning sunshine, subtle dystopian undertone through extreme perfection. Art directed architectural game render, crisp straight lines, smooth tactile materials, graphic color blocking, richly detailed yet restrained, strong diagonals, dramatic sunlight and cool crisp pale blue cast shadows, semi-realistic cinematic concept painting finish. \nComposition is key: very asymmetric! LEFT 38 percent of the entire image is one almost pure white close-up wall in bright indirect light with faint panel seams, left quiet/empty to later place HTML on it. From that foreground wall look diagonally along a deep sun-drenched bright white modern Russian school hallway with perspective vanishing about x=46%, y=48%. The HERO on the RIGHT 60 percent: very bold vivid vermilion RED rectangular portal and door of a classroom at x=74%, spanning roughly y=15-83%, with an inset tall narrow window of blue tinted glass, real metal handle, and huge crisp WHITE typographic numerals \"407\" directly on red above handle. Small white ceiling security dome with black lens above it. A broad single red WAYFINDING STRIPE inlaid flush on the pale polished floor runs from bottom foreground bending at an angle and leading to that red door. Right of the door through floor-to-ceiling glass panels with slim dark frames we can clearly see a pristine computer classroom with orderly rows of identical thin white all-in-one school computers and vivid red chairs, full height windows and a distant sunlit modern Moscow city skyline under intensely cyan blue sky. Other details in the receding hallway: tidy white and pale blue lockers, a built-in alcove with a red cushion, white acoustic ceiling fins and linear strip lights. A few warm natural blond wood details. Brilliant pale white semi-gloss floor reflecting sun, red and sky and big long rectangular window shadows, clean fresh blue-tinted glazing. Perfectly controlled visual hierarchy, slightly unsettling emptiness. NO people or characters, no dirt, no damage, no retro, no dark areas, no fantasy machinery, NO additional writing or words except the single number \"407\", NO logos, NO HUD, NO watermark. Make it a strong, believable location, not abstract."
+      }
+    },
+    {
+      "path": "room.webp",
+      "kind": "background",
+      "derivedFrom": "hall.webp",
+      "source": {
+        "kind": "generated",
+        "license": "own",
+        "provider": "OpenAI image_gen",
+        "prompt": "Use case: stylized-concept. Original cinematic wide 16:9 first-person school interior background for a video game. Reference image is a style and location reference: move INSIDE that classroom 407. The viewer now sits at a white student desk near the back of the room, looking straight toward the teacher's large blank blue interactive whiteboard. Most important details should be near both outer edges of the image as the center will be covered by HTML game UI. Architecture of an immaculately renovated Moscow high school computer lab on the fourth floor. On the very LEFT edge bright tall windows with thin charcoal mullions and lush autumnal trees below a few sunlit Moscow towers, looking across the LEFT and RIGHT edges see perfectly aligned rows of white school desks with cheap identical slim white all-in-one screens on white stands with simple pale blue screens and little black webcams. Bright vermilion red ergonomic school chairs. On the RIGHT glass wall a red door and adjacent red wall panel with one large white number \"407\", white lockers. Geometric white acoustic ceiling baffles and white strip lights, a little natural birch wood trim. Shiny pale cool floor. A simple black dome security camera placed high in the top right wall corner. Bright early morning sun rectangle shadows, cool vivid sky-blue tinted glass, reflection, pure daylight, fresh sterile white everywhere and red as a singular graphic accent. Crisp lightly stylized high-end 3D game render, same art style as reference, beautiful, utterly tranquil, eerily perfect. No people. No large foreground computer in the center. No graphics overlay, no other lettering, no UI, no watermark."
+      }
+    },
+    {
+      "path": "city.webp",
+      "kind": "background",
+      "derivedFrom": "hall.webp",
+      "source": {
+        "kind": "generated",
+        "license": "own",
+        "provider": "OpenAI image_gen",
+        "prompt": "Use case: stylized-concept. Complete widescreen 16:9 immersive narrative game background. A seated Moscow high-school student's first person view from inside their compact apartment looking straight across a white study desk through broad almost frameless picture windows onto a spectacular pristine Moscow cityscape. A relentlessly optimistic, daylight near-future city, gleaming immaculate white tower blocks with a few long vivid vermilion-red vertical fins and crisp black window bands, pale cyan glazed facades, Moscow City highrises in the far distance, autumn trees, and a sleek white elevated commuter train with a red belt gliding across the LEFT midground. Big airy azure sky with sunlit white clouds, a bird or two. On the RIGHT a very tall white tower with a huge abstract scarlet geometric corporate motif of three parallel oblique bars on its facade. Airy, calm, ominously perfect order. Sunlight pools and long cool window frame shadows across the white desk bottom quarter of image. An ordinary very neat almost bare desk: on the far left in the foreground a stack of blue and white Russian school textbooks, a red squared notebook, black pen and a slim white anglepoise lamp; on the far right a simple white mug, loose red lanyard with a blank ID card, one tiny potted plant. Desk items at outer edges. Not a luxury penthouse. Center 50% will be hidden behind the player's phone HUD in game so keep all recognizable details near the sides. No device, no screen, no computer, no phone, no person, no overlays or text. Compose the architecture for a game, not a photograph, cinematic lightly stylized realistic 3D with tactile material detail, bright high-key white surfaces, vivid clean cool sky blues, one color accent vermilion red in the architecture, controlled reflections and bloom, hard graphic diagonals. Perfectly straight horizon and verticals."
+      }
+    },
+    {
+      "path": "night.webp",
+      "kind": "background",
+      "derivedFrom": "city.webp",
+      "source": {
+        "kind": "generated",
+        "license": "own",
+        "provider": "OpenAI image_gen",
+        "prompt": "Use case: lighting-weather. Change this exact apartment desk and Moscow skyline scene to night. Preserve all the layout, all the books with Russian titles, objects and buildings, identical perspective and exact framing. Deep midnight ink navy sky. Sky and room are dark. Cold indirect cobalt reflections from thousands of neatly organized illuminated residential windows outside, occasional red aircraft warning lights on rooftops, three red bars on the tower illuminated like a corporate beacon. A few entire apartment blocks completely blacked out. In the far distance a very thin ambiguous strip of dull orange light near the horizon, scarcely visible. On the near left the white desk lamp is on and casts a small warm pool of light only on the textbooks. Quality and textures as in the supplied daytime original, high-end story-driven videogame environment art. No computer, no people, no additional objects, no interface, no new writing. Cinematic widescreen 16:9."
+      }
+    },
+    {
+      "path": "golos-ui-vf-latin.woff2",
+      "kind": "font",
+      "source": {
+        "kind": "reuse",
+        "license": "OFL-1.1",
+        "author": "ParaType Ltd.",
+        "url": "https://www.paratype.com/fonts/pt/golos-ui"
+      }
+    },
+    {
+      "path": "golos-ui-vf-cyrillic.woff2",
+      "kind": "font",
+      "source": {
+        "kind": "reuse",
+        "license": "OFL-1.1",
+        "author": "ParaType Ltd.",
+        "url": "https://www.paratype.com/fonts/pt/golos-ui"
+      }
+    }
+  ]
+}
