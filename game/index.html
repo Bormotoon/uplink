@@ -9,55 +9,82 @@
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body data-screen="phone">
-  <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+<body data-screen="phone" class="entering">
+  <svg class="symbol-sheet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <!-- Tabler Icons (MIT), local outlines from PedObraz. -->
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6 6l6-6m-6-6l6 6"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 3v7h6l-8 11v-7H5z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m12 3l8 4.5v9L12 21l-8-4.5v-9zm0 9l8-4.5M12 12v9m0-9L4 7.5"/></symbol>
+    <symbol id="i-broadcast" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M18.364 19.364a9 9 0 1 0-12.728 0"/><path d="M15.536 16.536a5 5 0 1 0-7.072 0"/><path d="M11 13a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></g></symbol>
+    <symbol id="i-calendar-event" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M16 3v4M8 3v4M4 11h16m-12 4h2v2H8z"/></g></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2"/><path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/></g></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M5 6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M9 9h6v6H9zm-6 1h2m-2 4h2m5-11v2m4-2v2m7 5h-2m2 4h-2m-5 7v-2m-4 2v-2"/></g></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0-4 0"/><path d="M21 12q-3.6 6-9 6t-9-6q3.6-6 9-6t9 6"/></g></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10.585 10.587a2 2 0 0 0 2.829 2.828"/><path d="M16.681 16.673A8.717 8.717 0 0 1 12 18c-3.6 0-6.6-2-9-6c1.272-2.12 2.712-3.678 4.32-4.674m2.86-1.146A9.055 9.055 0 0 1 12 6c3.6 0 6.6 2 9 6c-.666 1.11-1.379 2.067-2.138 2.87"/><path d="m3 3l18 18"/></g></symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2"/><path d="M9 9h1m-1 4h6m-6 4h6"/></g></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10.941c2.333-3.308.167-7.823-1-8.941c0 3.395-2.235 5.299-3.667 6.706c-1.43 1.408-2.333 3.294-2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7-3.002 7-6.706c0-1.712-1.232-4.403-2.333-5.588c-2.084 3.353-3.257 3.353-4.667 2.235"/></symbol>
+    <symbol id="i-id-badge-2" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M7 12h3v4H7z"/><path d="M10 6H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-6"/><path d="M10 4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1zm4 12h2m-2-4h4"/></g></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m3 7l9 6l9-6"/></g></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z"/></symbol>
+    <symbol id="i-notebook" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1m3 0v18m4-14h2m-2 4h2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4m-4 4a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></symbol>
+    <symbol id="i-school" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M22 9L12 5L2 9l10 4zv6"/><path d="M6 10.6V16a6 3 0 0 0 12 0v-5.4"/></g></symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.46 20.846A12 12 0 0 1 3.5 6A12 12 0 0 0 12 3a12 12 0 0 0 8.5 3a12 12 0 0 1-.09 7.06M15 19l2 2l4-4"/></symbol>
+    <symbol id="i-terminal-2" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m8 9l3 3l-3 3m5 0h3"/><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></g></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M15 8a5 5 0 0 1 0 8m2.7-11a9 9 0 0 1 0 14"/><path d="M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 13 5v14a.8.8 0 0 1-1.5.5z"/></g></symbol>
+    <symbol id="i-wave-sine" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12h-2c-.894 0-1.662-.857-1.761-2c-.296-3.45-.749-6-2.749-6s-2.5 3.582-2.5 8s-.5 8-2.5 8s-2.452-2.547-2.749-6c-.1-1.147-.867-2-1.763-2h-2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></symbol>
+  </svg>
 
   <!-- Глобальная верхняя панель состояния -->
   <header id="global-hud" aria-label="Статус дня и персонажа">
     <div class="hud-left">
-      <span id="hud-day" class="hud-pill hud-day">Вт, 1 сен</span>
-      <span id="hud-time" class="hud-pill hud-time">07:30</span>
-      <span id="hud-money" class="hud-pill hud-money">500 ₽</span>
-      <span id="hud-debt" class="hud-pill hud-debt" hidden>Долг: 0 ₽</span>
+      <i class="corp" aria-hidden="true"></i>
+      <span id="hud-day">Вт, 1 сен</span>
+      <strong id="hud-time">07:30</strong>
+      <strong id="hud-money">500 ₽</strong>
+      <span id="hud-debt" hidden></span>
     </div>
     <div class="hud-stats">
       <span id="hud-sleep" class="hud-pill">Сон 85</span>
-      <span id="hud-hunger" class="hud-pill">Сыт 80</span>
-      <span id="hud-stress" class="hud-pill">Стр 10</span>
+      <span id="hud-hunger" class="hud-pill">Сытость 80</span>
+      <span id="hud-stress" class="hud-pill">Стресс 10</span>
       <span id="hud-gpa" class="hud-pill">Балл 5.0</span>
-      <span id="hud-alert" class="hud-pill hud-heat">ALERT 0%</span>
-      <span id="hud-cyber" class="hud-pill hud-cyber">HEAT 0%</span>
+      <span title="Внимание школы. При 100% игра закончится" id="hud-alert" class="hud-pill hud-heat">ALERT 0%</span>
+      <span title="Внимание в сети. При 100% игра закончится" id="hud-cyber" class="hud-pill hud-cyber">HEAT 0%</span>
     </div>
-    <nav class="hud-nav" aria-label="Переключение POV-экранов">
-      <button id="nav-phone" class="nav-btn active" type="button">📱 Смартфон</button>
-      <button id="nav-school" class="nav-btn" type="button">🖥️ Школа</button>
-      <button id="nav-bench" class="nav-btn" type="button">🔧 Верстак</button>
-      <button id="nav-bios" class="nav-btn" type="button" hidden>⚙️ BIOS</button>
-      <button id="nav-pc" class="nav-btn" type="button" hidden>💻 CYBER-OS</button>
-      <button id="btn-mute" class="nav-btn nav-icon" type="button" title="Звук">🔊</button>
-      <button id="btn-reset" class="nav-btn nav-icon" type="button" title="Новая игра">↺</button>
+    <nav class="hud-nav" aria-label="Устройства">
+      <button id="nav-phone" class="nav-btn active" type="button"><svg aria-hidden="true"><use href="#i-notebook"/></svg> Дневник</button>
+      <button id="nav-school" class="nav-btn" type="button"><svg aria-hidden="true"><use href="#i-school"/></svg><span class="school-label">Школа</span><span id="lesson-clock" hidden></span></button>
+      <button id="nav-bench" class="nav-btn" type="button"><svg aria-hidden="true"><use href="#i-cpu"/></svg> Верстак</button>
+      <button id="nav-bios" class="nav-btn" type="button" hidden>BIOS</button>
+      <button id="nav-pc" class="nav-btn" type="button" hidden>ПК</button>
     </nav>
+    <div id="hud-tools">
+      <button id="btn-reset" class="control" type="button" title="Новая игра" aria-label="Новая игра"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button>
+    </div>
   </header>
 
-  <div id="toast-bar" class="toast-bar" aria-live="polite" hidden></div>
+  <div id="toast-bar" class="toast-bar" aria-live="polite" hidden><span></span><button type="button" aria-label="Закрыть уведомление">×</button></div>
 
   <main id="pov-stage">
     <!-- ==================== 1. СМАРТФОН (ХАБ) ==================== -->
     <section id="view-phone" class="pov-view" aria-label="Смартфон — карманный хаб">
       <div class="phone-shell">
         <div class="phone-notch">
-          <span id="phone-carrier">UPLINK-4G · 10-Б</span>
+          <span id="phone-carrier"><i class="pulse"></i> 10 «Б»</span>
           <span id="phone-mode-badge" class="mode-badge">СТАНДАРТ</span>
           <span id="phone-level-badge">LVL 1 (0 SP)</span>
         </div>
 
-        <div class="phone-app-tabs" role="tablist">
-          <button class="app-tab active" data-app="diary" type="button">📅 Дневник</button>
-          <button class="app-tab" data-app="wallet" type="button">₽ Банк</button>
-          <button class="app-tab" data-app="messenger" type="button">💬 Чаты</button>
-          <button class="app-tab" data-app="market" type="button">🛒 Маркет</button>
-          <button class="app-tab" data-app="profile" type="button">⚡ Перки</button>
-          <button class="app-tab" data-app="netterm" type="button">_&gt; NetTerm</button>
+        <div class="phone-app-tabs" role="group" aria-label="Приложения">
+          <button class="app-tab active" data-app="diary" type="button"><svg aria-hidden="true"><use href="#i-calendar-event"/></svg> Дневник</button>
+          <button class="app-tab" data-app="wallet" type="button"><svg aria-hidden="true"><use href="#i-id-badge-2"/></svg> Банк</button>
+          <button class="app-tab" data-app="messenger" type="button"><svg aria-hidden="true"><use href="#i-mail"/></svg> Чаты</button>
+          <button class="app-tab" data-app="market" type="button"><svg aria-hidden="true"><use href="#i-box"/></svg> Маркет</button>
+          <button class="app-tab" data-app="profile" type="button"><svg aria-hidden="true"><use href="#i-bolt"/></svg> Перки</button>
+          <button class="app-tab" data-app="netterm" type="button"><svg aria-hidden="true"><use href="#i-terminal-2"/></svg> NetTerm</button>
         </div>
 
         <div class="phone-body">
@@ -74,11 +101,11 @@
           <!-- APP: NETTERM LITE -->
           <div id="app-netterm" class="phone-app" hidden>
             <div class="netterm-box">
-              <div class="netterm-head">NetTerm Lite v0.4 · Mobile Shell (RAM: 512 МБ)</div>
+              <div class="netterm-head">NetTerm Lite v0.5 · Mobile Shell (RAM: 512 МБ)</div>
               <div id="netterm-out" class="netterm-out"></div>
               <div class="netterm-input-row">
-                <input id="netterm-in" type="text" placeholder="help / ping / decode / chats / status" autocomplete="off" />
-                <button id="netterm-send" class="btn btn-primary" type="button">RUN</button>
+                <input id="netterm-in" type="text" aria-label="Команда NetTerm" placeholder="help / man ping / ping -c 3 arasaka.corp / corps" autocomplete="off" />
+                <button id="netterm-send" class="btn btn-primary" type="button">Ввод</button>
               </div>
             </div>
           </div>
@@ -86,29 +113,18 @@
       </div>
     </section>
 
-    <!-- ==================== 2. ШКОЛА-ОС 98 (ЭЛТ) ==================== -->
-    <section id="view-school" class="pov-view" hidden aria-label="Школьный ЭЛТ-монитор — Школа-ОС 98">
-      <div class="crt-bezel">
-        <div class="crt-sticky">
-          <strong>10-Б · ФРП 1.1</strong><br />
-          Смотри за Марьей Ивановной!<br />
-          <code>Шпора</code> только когда отвернулась.
-        </div>
-        <div class="crt-screen">
-          <div class="win98-titlebar">
-            <span id="school-win-title">Школа-ОС 98 — Кабинет 304</span>
-            <div class="teacher-gaze" id="teacher-gaze">👁️ Марья Ивановна смотрит</div>
+    <!-- 2. Кабинет информатики 407 -->
+    <section id="view-school" class="pov-view" hidden aria-label="Кабинет 407, школьный моноблок">
+      <div class="school-monitor">
+        <div class="school-display">
+          <div class="school-bar">
+            <strong><i class="corp" aria-hidden="true"></i> чМ.ОСь</strong>
+            <span id="school-win-title">Информатика · 407</span>
+            <span id="school-timer-badge"></span>
           </div>
-          <div id="school-content" class="win98-content"></div>
-          <div class="win98-taskbar">
-            <span><strong>Пуск</strong> | Информатика 10 кл.</span>
-            <span id="school-timer-badge">Урок активен</span>
-          </div>
+          <div id="school-content"></div>
         </div>
-        <div class="crt-chin">
-          <span class="crt-led"></span>
-          <span>ЭЛЕКТРОНИКА-CRT 15" · ПЕНТИУМ-II 266 МГц</span>
-        </div>
+        <div class="monitor-base"><span>BioSynth Education</span><i class="pulse"></i></div>
       </div>
     </section>
 
@@ -118,22 +134,22 @@
         <div class="bench-header">
           <div>
             <h2 id="bench-title">Верстак: Корпус mATX (Свой ПК)</h2>
-            <div id="bench-subtitle" class="muted">Собери совместимые узлы, нанеси термопасту, подключи кабели и нажми POWER ON.</div>
+            <div id="bench-subtitle" class="muted">Установи детали и подключи кабели.</div>
           </div>
           <div class="bench-power-bar">
-            <span id="bench-tdp-badge" class="pill">TDP: 0W</span>
-            <span id="bench-noise-badge" class="pill">Шум: 0 дБ</span>
+            <span id="bench-tdp-badge" class="pill">TDP 0 Вт</span>
+            <span id="bench-noise-badge" class="pill">Шум 0 дБ</span>
             <button id="btn-bench-power" class="btn btn-power" type="button">⏻ POWER ON</button>
           </div>
         </div>
 
         <div class="bench-tools" role="toolbar" aria-label="Инструменты верстака">
-          <button class="tool-btn active" data-tool="screwdriver" type="button">🪛 Отвёртка (Сборка)</button>
-          <button class="tool-btn" data-tool="loupe" type="button">🔍 Лупа</button>
-          <button class="tool-btn" data-tool="multimeter" type="button">📟 Мультиметр</button>
-          <button class="tool-btn" data-tool="paste" type="button">🧴 Термопаста (<span id="tool-paste-cnt">0</span>)</button>
-          <button class="tool-btn" data-tool="air" type="button">💨 Воздух (<span id="tool-air-cnt">0</span>)</button>
-          <button class="tool-btn" data-tool="wiring" type="button">🔌 Кабели (Wiring)</button>
+          <button class="tool-btn active" data-tool="screwdriver" type="button">Отвёртка</button>
+          <button class="tool-btn" data-tool="loupe" type="button">Лупа</button>
+          <button class="tool-btn" data-tool="multimeter" type="button">Мультиметр</button>
+          <button class="tool-btn" data-tool="paste" type="button">Термопаста <span id="tool-paste-cnt">0</span></button>
+          <button class="tool-btn" data-tool="air" type="button">Воздух <span id="tool-air-cnt">0</span></button>
+          <button class="tool-btn" data-tool="wiring" type="button">Кабели</button>
         </div>
 
         <div id="bench-log" class="bench-log" aria-live="polite">Верстак готов. Выбери инструмент и нажми на слот или деталь.</div>
@@ -166,8 +182,9 @@
             <span id="pc-hw-summary" class="muted"></span>
           </div>
           <div class="cyber-tabs">
-            <button class="pc-tab active" data-pctab="uplink" type="button">🌐 UPLINK &amp; Python</button>
-            <button class="pc-tab" data-pctab="browser" type="button">📘 Справочник</button>
+            <button class="pc-tab active" data-pctab="uplink" type="button">UPLINK / Python</button>
+            <button class="pc-tab" data-pctab="term" type="button">Терминал</button>
+            <button class="pc-tab" data-pctab="browser" type="button">Справочник</button>
             <button id="btn-pc-shutdown" class="btn btn-sm" type="button">⏻ Выключить ПК</button>
           </div>
         </header>
@@ -203,7 +220,10 @@
                   <span>Bounce Map (прокси-маршрут)</span>
                   <span id="uplink-trace-badge" class="pill">TRACE: 0%</span>
                 </div>
-                <canvas id="net-canvas" width="520" height="190" aria-label="Карта сетевых узлов"></canvas>
+                <div class="route-map">
+                  <canvas id="net-canvas" width="520" height="190" aria-hidden="true"></canvas>
+                  <div id="map-nodes" role="group" aria-label="Выбери узлы маршрута и цель"></div>
+                </div>
                 <div class="map-controls">
                   <button id="btn-uplink-connect" class="btn btn-primary btn-sm" type="button">ПОДКЛЮЧИТЬСЯ</button>
                   <button id="btn-wipe-v1" class="btn btn-warn btn-sm" type="button" hidden>Затереть InterNIC (v1)</button>
@@ -234,11 +254,23 @@
               <textarea id="uplink-code" class="cyber-code" spellcheck="false" aria-label="Редактор Python эксплойта"></textarea>
               <div class="ide-actions">
                 <button id="btn-uplink-run" class="btn btn-ok btn-sm" type="button">▶ Запустить Python (0.3 ГБ)</button>
-                <button id="btn-uplink-brute" class="btn btn-warn btn-sm" type="button">⚡ BioBrute v3 (1.4 ГБ)</button>
+                <button id="btn-uplink-dry" class="btn btn-sm" type="button">Тест локально</button>
+                <button id="btn-uplink-brute" class="btn btn-warn btn-sm" type="button">BioBrute v3 (1.4 ГБ)</button>
                 <button id="btn-uplink-hint" class="btn btn-sm" type="button">? Подсказка</button>
                 <button id="btn-uplink-tpl" class="btn btn-sm" type="button">↺ Шаблон</button>
               </div>
               <div id="uplink-console" class="cyber-console" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div id="pc-tab-term" class="pc-main-area" hidden>
+            <div class="netterm-box" style="height:100%;min-height:420px;">
+              <div class="netterm-head">CYBER-OS Bash · Локальный терминал и сетевые утилиты (man &lt;cmd&gt;)</div>
+              <div id="pcterm-out" class="netterm-out" style="min-height:330px;"></div>
+              <div class="netterm-input-row">
+                <input id="pcterm-in" type="text" aria-label="Команда CYBER-OS" placeholder="man ping / nmap -sV biosynth.corp / ps aux / whois arasaka" autocomplete="off" />
+                <button id="pcterm-send" class="btn btn-primary" type="button">Ввод</button>
+              </div>
             </div>
           </div>
 
@@ -254,32 +286,66 @@
     </section>
   </main>
 
-  <!-- ==================== ОВЕРЛЕЙ ВЫБОРА РЕЖИМА (СТАРТ) ==================== -->
-  <div id="modal-mode" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mode-title">
-    <div class="modal-card">
-      <div class="modal-tag">НОЧНОЙ КОД // UPLINK v0.2</div>
-      <h1 id="mode-title">1 сентября 2026. Выбери режим игры</h1>
-      <p class="muted">
-        Днём — десятиклассник на «Школа-ОС 98» (ФРП 1.1). Ночью — сборка ПК на верстаке и выход в сеть Сопротивления против BioSynth Corp.
-      </p>
+  <!-- Вход в игру. Управление остаётся в HTML при любой ширине. -->
+  <section id="modal-mode" role="dialog" aria-modal="true" aria-labelledby="mode-title">
+    <div class="hall" aria-hidden="true"><div class="hall-picture"><i></i></div></div>
+    <div class="entrance-head">
+      <div class="signature"><i class="corp" aria-hidden="true"></i>BioSynth</div>
+      <div id="settings" role="group" aria-label="Настройки игры">
+        <button id="btn-mute" class="control" type="button" title="Звук" aria-label="Звук" aria-pressed="true"><svg aria-hidden="true"><use href="#i-volume"/></svg></button>
+        <button id="btn-motion" class="control" type="button" title="Анимация" aria-label="Анимация" aria-pressed="true"><svg aria-hidden="true"><use href="#i-wave-sine"/></svg></button>
+      </div>
+    </div>
+    <div class="entry-menu">
+      <h1 id="mode-title">
+        <svg viewBox="0 0 466 84" role="img" aria-label="Uplink" class="wordmark">
+          <g transform="translate(14 2) skewX(-9)" fill="currentColor" fill-rule="evenodd">
+            <path d="M0 0H22V61H55V0H77V65L62 80H15L0 65Z"/>
+            <path d="M87 0H153L165 12V45L153 57H109V80H87ZM109 19V38H143V19Z"/>
+            <path d="M175 0H197V61H244L241 80H175Z"/>
+            <path d="M252 0H274V80H252Z"/>
+            <path d="M284 80V0H306L342 45V0H363V80H342L305 35V80Z"/>
+            <path d="M373 0H395V30H402L426 0H450L418 39L450 80H423L401 49H395V80H373Z"/>
+          </g>
+        </svg>
+        <span class="subtitle">Ночной код</span>
+      </h1>
+      <div class="premise">
+        <strong>Москва, 1 сентября 2026</strong>
+        <p>На первом уроке информатики ты увидишь то, чего нет в городских новостях.</p>
+      </div>
+      <button id="btn-traits" type="button" aria-haspopup="dialog">
+        <svg aria-hidden="true"><use href="#i-id-badge-2"/></svg> Черта характера <b id="trait-name"></b> <svg aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+      <h2 class="mode-heading">Выбери режим</h2>
       <div class="mode-grid">
         <button id="btn-mode-standard" class="mode-card" type="button">
-          <strong>🛡️ Стандарт</strong>
-          <span>Автосейв каждое утро в 07:30. При Game Over можно откатиться к началу дня.</span>
+          <svg aria-hidden="true"><use href="#i-shield-check"/></svg>
+          <span><strong>Стандарт</strong>Автосохранение утром. День можно переиграть.</span>
+          <svg aria-hidden="true"><use href="#i-arrow-right"/></svg>
         </button>
         <button id="btn-mode-hardcore" class="mode-card mode-card--hard" type="button">
-          <strong>💀 Хардкор (Ironman)</strong>
-          <span>1 жизнь, пермадез, бейдж в Паспорте ПедОбраза и рейтинг ×1.5.</span>
+          <svg aria-hidden="true"><use href="#i-flame"/></svg>
+          <span><strong>Хардкор</strong>Одна жизнь. Рейтинг ×1,5.</span>
+          <svg aria-hidden="true"><use href="#i-arrow-right"/></svg>
         </button>
       </div>
     </div>
-  </div>
+    <div class="entry-status"><i class="pulse"></i> Городская сеть в норме <span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
+    <div class="camera-label" aria-hidden="true"><svg aria-hidden="true"><use href="#i-camera"/></svg> <span>Камера 04</span> <b>07:30</b></div>
+    <dialog id="trait-dialog" aria-labelledby="trait-title">
+      <div class="row-between">
+        <h2 id="trait-title">Черта характера</h2>
+        <form method="dialog"><button class="control" type="submit" aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-x"/></svg></button></form>
+      </div>
+      <div id="trait-picker" class="trait-grid"></div>
+    </dialog>
+  </section>
 
   <!-- ==================== ОВЕРЛЕЙ НОЧНОГО СТЕЛСА (BOSS KEY) ==================== -->
-  <div id="modal-stealth" class="modal-backdrop modal-stealth" hidden role="alertdialog" aria-modal="true">
+  <div aria-labelledby="stealth-title" id="modal-stealth" class="modal-backdrop modal-stealth" hidden role="alertdialog" aria-modal="true">
     <div class="stealth-card">
-      <div class="stealth-light"></div>
-      <h2>👣 ШАГИ В КОРИДОРЕ! СВЕТ ПОД ДВЕРЬЮ!</h2>
+      <h2 id="stealth-title">Шаги в коридоре</h2>
       <p>Родители идут проверить, спишь ли ты! Нажми кнопку или <strong>[ПРОБЕЛ]</strong> до конца таймера!</p>
       <div class="bar"><div id="stealth-timer-fill" class="bar-fill bar-danger"></div></div>
       <button id="btn-boss-key" class="btn btn-power btn-lg" type="button">[ПРОБЕЛ] ПРИТВОРИТЬСЯ СПЯЩИМ</button>
@@ -287,10 +353,10 @@
   </div>
 
   <!-- ==================== ОВЕРЛЕЙ GAME OVER ==================== -->
-  <div id="modal-gameover" class="modal-backdrop" hidden role="alertdialog" aria-modal="true">
+  <div aria-labelledby="go-title" id="modal-gameover" class="modal-backdrop" hidden role="alertdialog" aria-modal="true">
     <div class="modal-card modal-card--danger">
       <div class="modal-tag">GAME OVER</div>
-      <h2 id="go-title">ИГРА ОКОНЧЕНА</h2>
+      <h2 id="go-title">Игра окончена</h2>
       <p id="go-reason"></p>
       <div id="go-stats" class="go-stats"></div>
       <div class="go-actions">
@@ -300,14 +366,30 @@
     </div>
   </div>
 
+  <!-- ==================== ОВЕРЛЕЙ КОНЦА БЕТА-НЕДЕЛИ ==================== -->
+  <div aria-labelledby="beta-title" id="modal-beta-end" class="modal-backdrop" hidden role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-tag">КОНЕЦ ПЕРВОЙ НЕДЕЛИ · БЕТА</div>
+      <h2 id="beta-title">Первая неделя завершена</h2>
+      <p id="beta-subtitle">Воскресенье подошло к концу. Продолжение кампании (Неделя 2+) появится в следующем обновлении.</p>
+      <div id="beta-stats" class="go-stats"></div>
+      <div class="go-actions">
+        <button id="btn-beta-sandbox" class="btn btn-primary" type="button">Остаться в воскресенье (песочница)</button>
+        <button id="btn-beta-restart" class="btn" type="button">Начать новое прохождение (новый seed)</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Скрипты в строгом порядке зависимостей -->
   <script src="data/parts.js"></script>
   <script src="data/calendar.js"></script>
   <script src="data/jobs.js"></script>
+  <script src="engine/procgen.js"></script>
   <script src="engine/py-mini.js"></script>
   <script src="engine/audio.js"></script>
   <script src="engine/pc_sim.js"></script>
   <script src="engine/state.js"></script>
+  <script src="engine/shell.js"></script>
   <script src="uplink_v1.js"></script>
   <script src="main.js"></script>
 </body>
