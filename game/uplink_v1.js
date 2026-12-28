@@ -8,14 +8,14 @@
   'use strict';
 
   const UPLINK_NODES = [
-    { id: 'home', label: 'ДОМ [127.0.0.1]', x: 0.10, y: 0.72, type: 'home' },
-    { id: 'internic', label: 'InterNIC [ПЕРВЫЙ УЗЕЛ]', x: 0.25, y: 0.30, type: 'proxy', slow: 0.15, isInternic: true },
-    { id: 'lib_srv', label: 'Сервер Библиотеки', x: 0.34, y: 0.78, type: 'proxy', slow: 0.16 },
-    { id: 'tverskaya', label: 'Узел «Тверская»', x: 0.50, y: 0.26, type: 'proxy', slow: 0.18 },
-    { id: 'orbital', label: 'Орбит-ретранслятор', x: 0.59, y: 0.74, type: 'proxy', slow: 0.20 },
-    { id: 'target_c1', label: 'БИОСИНТ // ШЛЮЗ-01', x: 0.84, y: 0.25, type: 'target', contractId: 'c1' },
-    { id: 'target_c2', label: 'БИОСИНТ // ФАЙРВОЛ', x: 0.85, y: 0.54, type: 'target', contractId: 'c2' },
-    { id: 'target_c3', label: 'БИОСИНТ // ПРОШИВКА', x: 0.83, y: 0.82, type: 'target', contractId: 'c3' }
+    { id: 'home', label: 'ДОМ [127.0.0.1]', short: 'Дом', x: 0.10, y: 0.72, type: 'home' },
+    { id: 'internic', label: 'InterNIC [ПЕРВЫЙ УЗЕЛ]', short: 'InterNIC', x: 0.25, y: 0.30, type: 'proxy', slow: 0.15, isInternic: true },
+    { id: 'lib_srv', label: 'Сервер Библиотеки', short: 'Библиотека', x: 0.34, y: 0.78, type: 'proxy', slow: 0.16 },
+    { id: 'tverskaya', label: 'Узел «Тверская»', short: 'Тверская', x: 0.50, y: 0.26, type: 'proxy', slow: 0.18 },
+    { id: 'orbital', label: 'Орбит-ретранслятор', short: 'Орбита', x: 0.59, y: 0.74, type: 'proxy', slow: 0.20 },
+    { id: 'target_c1', label: 'БИОСИНТ // ШЛЮЗ-01', short: 'Шлюз-01', x: 0.84, y: 0.25, type: 'target', contractId: 'c1' },
+    { id: 'target_c2', label: 'БИОСИНТ // ФАЙРВОЛ', short: 'Файрвол', x: 0.85, y: 0.54, type: 'target', contractId: 'c2' },
+    { id: 'target_c3', label: 'БИОСИНТ // ПРОШИВКА', short: 'Прошивка', x: 0.83, y: 0.82, type: 'target', contractId: 'c3' }
   ];
 
   const UPLINK_CONTRACTS = [
@@ -118,8 +118,19 @@
     let traceTimer = null;
     let pulsePhase = 0;
 
+    function getContractsList(st) {
+      if (st && stMod && typeof stMod.getRunContent === 'function') {
+        const rc = stMod.getRunContent(st);
+        if (rc && Array.isArray(rc.uplinkContracts) && rc.uplinkContracts.length) {
+          return rc.uplinkContracts;
+        }
+      }
+      return UPLINK_CONTRACTS;
+    }
+
     function getContract(id) {
-      return UPLINK_CONTRACTS.find(c => c.id === id) || UPLINK_CONTRACTS[0];
+      const list = getContractsList(getState ? getState() : null);
+      return list.find(c => c.id === id) || list[0];
     }
 
     function maxProxies(st) {
@@ -134,6 +145,7 @@
       }
       if (st.uplink.upgrades.includes('proxy_v2')) slow *= 0.65;
       if (stMod.hasPerk(st, 'gh_sand')) slow *= 0.80; // −20% к скорости Trace
+      if (stMod.hasPerk(st, 'gh_decoy')) slow *= 0.85; // −15% к скорости Trace (Капстоун)
       return Math.max(0.18, slow);
     }
 
@@ -154,7 +166,7 @@
       if (uplinkProc && !uplinkProc.running) {
         uplinkProc.running = true;
       }
-      const tm = pcSim.computeTaskManager(st.pc, st.pcProcesses, st.perks);
+      const tm = pcSim.computeTaskManager(st.pc, st.pcProcesses, st.perks, st.mastery);
       if (tm.oom) {
         onLog('[BSOD/OOM] Нехватка RAM для запуска Uplink Bounce Map! Закрой лишние процессы в Диспетчере задач.', 'log-err');
         if (audio) audio.error();
@@ -175,7 +187,7 @@
       if (traceTimer) clearInterval(traceTimer);
       traceTimer = setInterval(() => {
         const cur = getState();
-        const tmNow = pcSim.computeTaskManager(cur.pc, cur.pcProcesses, cur.perks);
+        const tmNow = pcSim.computeTaskManager(cur.pc, cur.pcProcesses, cur.perks, cur.mastery);
         // При свопе скорость работы падает, а трассировка кажется быстрее
         const swapPenaltyMult = tmNow.swap ? (1 + tmNow.speedPenalty) : 1;
         const step = (c.tracePerSec * traceSlowFactor(cur) * swapPenaltyMult) / 5;
@@ -194,6 +206,43 @@
       onStateChange();
     }
 
+    function dryRun(code) {
+      const st = getState();
+      const c = getContract(st.uplink.activeContract);
+      const stepLimit = pcSim.getPythonStepLimit(st.pc, st.perks, st.mastery);
+      const reportedTrains = [];
+      let submittedKey = null;
+      const blockedPorts = [];
+      let submittedHex = null;
+      const api = {
+        read_schedule: () => (c.schedule ? c.schedule.slice() : []),
+        report_train: (r) => { reportedTrains.push(String(r)); },
+        read_packet: () => c.packet || '',
+        submit_key: (k) => { submittedKey = String(k); },
+        scan_ports: () => (c.ports ? c.ports.slice() : []),
+        block_port: (p) => { blockedPorts.push(String(p)); },
+        read_hex: () => c.rawHex || '0x00',
+        submit_patch: (h) => { submittedHex = String(h).toLowerCase(); }
+      };
+      if (connected && !stMod.hasPerk(st, 'cd_sandbox')) {
+        trace = Math.min(99, trace + 4);
+      }
+      const res = pyMini.runPython(code, { maxSteps: stepLimit, api });
+      onLog(`[ТЕСТ ЛОКАЛЬНО] ${res.ok ? `OK (${res.steps}/${stepLimit} шагов)` : 'ОШИБКА'}`, res.ok ? 'log-sys' : 'log-err');
+      for (const line of res.output) onLog('>>> ' + line, 'log-sys');
+      if (!res.ok) {
+        if (audio) audio.error();
+        onLog('[ОШИБКА PYTHON] ' + res.error, 'log-err');
+      } else {
+        if (c.id === 'c0') onLog(`[ТЕСТ] report_train вызван для: [${reportedTrains.join(', ')}]`, 'log-sys');
+        else if (c.id === 'c1') onLog(`[ТЕСТ] submit_key получил: «${submittedKey}»`, 'log-sys');
+        else if (c.id === 'c2') onLog(`[ТЕСТ] block_port вызван для: [${blockedPorts.join(', ')}]`, 'log-sys');
+        else if (c.id === 'c3') onLog(`[ТЕСТ] submit_patch получил: «${submittedHex}»`, 'log-sys');
+        if (audio) audio.click();
+      }
+      onStateChange();
+    }
+
     function runExploit(code, useBruteforcer) {
       const st = getState();
       if (!connected) {
@@ -202,7 +251,7 @@
         return;
       }
       const c = getContract(st.uplink.activeContract);
-      const stepLimit = pcSim.getPythonStepLimit(st.pc, st.perks);
+      const stepLimit = pcSim.getPythonStepLimit(st.pc, st.perks, st.mastery);
 
       // Проверка RAM: если запущен покупной брутфорсер (1.4 ГБ)
       if (useBruteforcer) {
@@ -212,7 +261,7 @@
         }
         const bfProc = st.pcProcesses.find(p => p.id === 'bruteforcer');
         if (bfProc) bfProc.running = true;
-        const tm = pcSim.computeTaskManager(st.pc, st.pcProcesses, st.perks);
+        const tm = pcSim.computeTaskManager(st.pc, st.pcProcesses, st.perks, st.mastery);
         if (tm.oom) {
           disconnect(true);
           stMod.adjustStats(st, { cyber: +15, stress: +15 });
@@ -226,8 +275,8 @@
         return;
       }
 
-      // Проверка OOM перед запуском Python (скрипт весит всего 0.3 ГБ)
-      const tm = pcSim.computeTaskManager(st.pc, st.pcProcesses, st.perks);
+      // Проверка OOM и стабильности разгона перед запуском Python
+      const tm = pcSim.computeTaskManager(st.pc, st.pcProcesses, st.perks, st.mastery);
       if (tm.oom) {
         disconnect(true);
         stMod.adjustStats(st, { cyber: +15 });
@@ -237,13 +286,25 @@
         onStateChange();
         return;
       }
+      if (tm.ocUnstable && Math.random() < 0.25) {
+        disconnect(true);
+        stMod.adjustStats(st, { cyber: +10, stress: +10 });
+        stMod.checkGameOver(st);
+        if (audio) audio.spark();
+        onLog('[BSOD // OC UNSTABLE] Перегрев при разгоне CPU! Снизь разгон в BIOS или поставь мощный кулер.', 'log-err');
+        onStateChange();
+        return;
+      }
 
       let passed = false;
+      const reportedTrains = [];
       let submittedKey = null;
       const blockedPorts = [];
       let submittedHex = null;
 
       const api = {
+        read_schedule: () => (c.schedule ? c.schedule.slice() : []),
+        report_train: (r) => { reportedTrains.push(String(r)); },
         read_packet: () => c.packet || '',
         submit_key: (k) => { submittedKey = String(k); },
         scan_ports: () => (c.ports ? c.ports.slice() : []),
@@ -262,14 +323,19 @@
         return;
       }
 
-      if (c.id === 'c1') {
+      if (c.id === 'c0') {
+        const expected = c.expectedTrains || [];
+        passed = reportedTrains.length === expected.length && expected.every(t => reportedTrains.includes(t));
+        if (!passed) onLog(`[ОТКАЗ] Отправлены: [${reportedTrains.join(', ')}]. Нужно отобрать только корпоративные спецсоставы из расписания!`, 'log-err');
+      } else if (c.id === 'c1') {
         passed = submittedKey === c.expectedKey;
         if (!passed) onLog(`[ОТКАЗ] Отправлено «${submittedKey}», ожидался ключ «${c.expectedKey}».`, 'log-err');
       } else if (c.id === 'c2') {
-        const expected = c.ports.filter(p => p.includes('bio'));
+        const pref = c.badPrefix || 'bio';
+        const expected = c.ports.filter(p => p.includes(pref));
         const okMatch = blockedPorts.length === expected.length && expected.every(p => blockedPorts.includes(p));
         passed = okMatch;
-        if (!passed) onLog(`[ОТКАЗ] Заблокированы: [${blockedPorts.join(', ')}]. Нужно только порты с "bio"!`, 'log-err');
+        if (!passed) onLog(`[ОТКАЗ] Заблокированы: [${blockedPorts.join(', ')}]. Нужно только порты с "${pref}"!`, 'log-err');
       } else if (c.id === 'c3') {
         passed = submittedHex === c.expectedHex;
         if (!passed) onLog(`[ОТКАЗ] Отправлено «${submittedHex}», ожидался патч «${c.expectedHex}».`, 'log-err');
@@ -286,12 +352,17 @@
     function completeContract(st, c, steps, methodLabel) {
       disconnect(true);
       const firstTime = !st.uplink.completed.includes(c.id);
+      const isPython = methodLabel && methodLabel.startsWith('Python');
       if (firstTime) {
         st.uplink.completed.push(c.id);
-        st.uplink.credits += c.reward;
-        stMod.addMoney(st, Math.round(c.reward * 0.5), `Uplink: ${c.title}`);
+        const rewardCreds = (isPython && stMod.hasPerk(st, 'cd_runtime')) ? Math.round(c.reward * 1.4) : c.reward;
+        st.uplink.credits += rewardCreds;
+        stMod.addMoney(st, Math.round(rewardCreds * 0.5), `Uplink: ${c.title}`);
         stMod.adjustStats(st, { black: +10 });
-        stMod.addXp(st, 60);
+        stMod.addXp(st, isPython ? 95 : 60, {
+          track: isPython ? 'code' : 'opsec',
+          masteryXp: isPython ? 75 : 40
+        });
       }
       st.uplink.logsDirty = true;
       st.uplink.internicDirty = true;
@@ -348,53 +419,40 @@
       onStateChange();
     }
 
-    function handleCanvasClick(ev) {
-      const canvas = getCanvas ? getCanvas() : null;
-      if (!canvas || connected) return;
-      const rect = canvas.getBoundingClientRect();
-      const x = (ev.clientX - rect.left) / rect.width;
-      const y = (ev.clientY - rect.top) / rect.height;
+    function selectNode(id) {
+      const n = UPLINK_NODES.find(node => node.id === id);
+      if (!n || connected || n.type === 'home') return;
       const st = getState();
-
-      for (const n of UPLINK_NODES) {
-        const dx = x - n.x;
-        const dy = y - n.y;
-        if (Math.hypot(dx, dy) < 0.085) {
-          if (n.type === 'proxy') {
-            const idx = st.uplink.route.indexOf(n.id);
-            if (idx >= 0) {
-              st.uplink.route.splice(idx, 1);
-            } else if (st.uplink.route.length < maxProxies(st)) {
-              st.uplink.route.push(n.id);
-            } else {
-              onLog(`[СЕТЬ] Лимит прокси: ${maxProxies(st)}. Купи Proxy Relay v2 для 4 узлов.`, 'log-warn');
-            }
-            if (audio) audio.click();
-            onStateChange();
-          } else if (n.type === 'target' && n.contractId) {
-            st.uplink.activeContract = n.contractId;
-            if (audio) audio.click();
-            onStateChange();
-          }
-          break;
+      if (n.type === 'proxy') {
+        const idx = st.uplink.route.indexOf(n.id);
+        if (idx >= 0) {
+          st.uplink.route.splice(idx, 1);
+        } else if (st.uplink.route.length < maxProxies(st)) {
+          st.uplink.route.push(n.id);
+        } else {
+          onLog(`[СЕТЬ] Лимит прокси: ${maxProxies(st)}. Купи Proxy Relay v2 для 4 узлов.`, 'log-warn');
         }
+      } else if (n.type === 'target') {
+        st.uplink.activeContract = n.contractId;
       }
+      if (audio) audio.click();
+      onStateChange();
     }
 
-    function drawMap() {
+    function drawMap(animate = true) {
       const canvas = getCanvas ? getCanvas() : null;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       const w = canvas.width;
       const h = canvas.height;
       const st = getState();
-      pulsePhase += 0.08;
+      if (animate) pulsePhase += 0.08;
 
-      ctx.fillStyle = '#050b10';
+      ctx.fillStyle = '#081823';
       ctx.fillRect(0, 0, w, h);
 
       // Subtle grid
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.08)';
+      ctx.strokeStyle = 'rgba(148, 220, 255, 0.10)';
       ctx.lineWidth = 1;
       for (let gx = 0; gx < w; gx += 36) {
         ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
@@ -407,7 +465,7 @@
       const c = getContract(st.uplink.activeContract);
       const chain = ['home', ...st.uplink.route, c.targetNode];
       ctx.save();
-      ctx.strokeStyle = connected ? '#00ff66' : 'rgba(0, 240, 255, 0.65)';
+      ctx.strokeStyle = connected ? '#6ef3c0' : '#87c6eb';
       ctx.lineWidth = connected ? 2.5 : 1.8;
       if (connected) ctx.setLineDash([7, 5]);
       ctx.lineDashOffset = -pulsePhase * 12;
@@ -422,45 +480,20 @@
       });
       ctx.stroke();
       ctx.restore();
-
-      // Draw nodes
-      for (const n of UPLINK_NODES) {
-        const px = n.x * w;
-        const py = n.y * h;
-        const isSelected = st.uplink.route.includes(n.id);
-        const isTarget = n.contractId === st.uplink.activeContract;
-        const isDone = n.contractId && st.uplink.completed.includes(n.contractId);
-
-        let color = '#00f0ff';
-        if (n.type === 'home') color = '#00ff66';
-        else if (n.type === 'target') color = isDone ? '#00ff66' : isTarget ? '#ff2a6d' : '#ff8a00';
-        else if (isSelected) color = '#fcee0a';
-
-        ctx.beginPath();
-        ctx.arc(px, py, isSelected || isTarget ? 8 : 6, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.fill();
-        ctx.strokeStyle = '#041016';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.font = '10px monospace';
-        ctx.fillStyle = '#d7f7ff';
-        ctx.textAlign = 'center';
-        ctx.fillText(n.label, px, py - 11);
-      }
     }
 
     return {
       getStatus: () => ({ connected, trace: Math.round(trace) }),
+      getContractsList,
       getContract,
       maxProxies,
       connect,
       disconnect,
+      dryRun,
       runExploit,
       wipeInternicLogs,
       buySoftware,
-      handleCanvasClick,
+      selectNode,
       drawMap
     };
   }
