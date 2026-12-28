@@ -10,14 +10,76 @@
   'use strict';
 
   const STORAGE_KEY = 'pb_uplink_v02_state';
-  const LEVEL_THRESHOLDS = [0, 0, 100, 240, 420]; // L1=0, L2=100, L3=240, L4=420, L5+=+220
+  const MASTERY_THRESHOLDS = [0, 60, 160, 320, 560, 900]; // Ранги 0..5
+
+  function createEmptyMastery() {
+    return {
+      hw: { xp: 0, rank: 0 },
+      code: { xp: 0, rank: 0 },
+      opsec: { xp: 0, rank: 0 },
+      social: { xp: 0, rank: 0 }
+    };
+  }
+
+  function ensureProgressionFields(st) {
+    if (!st.runSeed) st.runSeed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1337;
+    if (!st.trait) st.trait = 'clean_slate';
+    if (!st.mastery) st.mastery = createEmptyMastery();
+    for (const k of ['hw', 'code', 'opsec', 'social']) {
+      if (!st.mastery[k]) st.mastery[k] = { xp: 0, rank: 0 };
+    }
+    if (!st.weeklyActionCounts) st.weeklyActionCounts = {};
+    if (!st.firstMilestones) st.firstMilestones = {};
+    if (st.betaEnded === undefined) st.betaEnded = false;
+    if (st.studyBuffReady === undefined) st.studyBuffReady = false;
+    if (st.studyDoneToday === undefined) st.studyDoneToday = false;
+    if (st.choresDoneToday === undefined) st.choresDoneToday = false;
+    if (!st.dailyEventsResolved) st.dailyEventsResolved = {};
+    if (!Array.isArray(st.radioLots)) st.radioLots = [];
+    if (st.hwOptLeakShieldUsed === undefined) st.hwOptLeakShieldUsed = false;
+    return st;
+  }
 
   function deps() {
     const parts = root.UplinkParts || (typeof require === 'function' ? (require('../data/parts.js'), root.UplinkParts) : null);
     const cal = root.UplinkCalendar || (typeof require === 'function' ? (require('../data/calendar.js'), root.UplinkCalendar) : null);
     const jobs = root.UplinkJobs || (typeof require === 'function' ? (require('../data/jobs.js'), root.UplinkJobs) : null);
     const sim = root.UplinkPcSim || (typeof require === 'function' ? (require('./pc_sim.js'), root.UplinkPcSim) : null);
-    return { parts, cal, jobs, sim };
+    const procgen = root.UplinkProcGen || (typeof require === 'function' ? (require('./procgen.js'), root.UplinkProcGen) : null);
+    return { parts, cal, jobs, sim, procgen };
+  }
+
+  // Кэш процедурного контента на текущий runSeed (детерминированный роглайт)
+  let _cachedSeed = null;
+  let _cachedRunContent = null;
+
+  function getRunContent(st) {
+    ensureProgressionFields(st);
+    const { parts, cal, jobs, procgen } = deps();
+    if (_cachedSeed === st.runSeed && _cachedRunContent) return _cachedRunContent;
+    if (!procgen) {
+      return {
+        lessons: { 1: cal.LESSON_1_BUSES, 2: cal.LESSON_2_XRAY, 3: cal.LESSON_3_MEMORY, 4: cal.LESSON_4_EXAM },
+        homeworkPool: jobs.HOMEWORK_POOL,
+        repairCases: jobs.REPAIR_CASES,
+        dailyEvents: {},
+        uplinkContracts: null
+      };
+    }
+    _cachedSeed = st.runSeed;
+    _cachedRunContent = {
+      lessons: {
+        1: procgen.generateLesson1(st.runSeed, cal.LESSON_1_BUSES),
+        2: procgen.generateLesson2(st.runSeed, cal.LESSON_2_XRAY, parts),
+        3: procgen.generateLesson3(st.runSeed, cal.LESSON_3_MEMORY),
+        4: procgen.generateLesson4(st.runSeed, cal.LESSON_4_EXAM, parts)
+      },
+      homeworkPool: procgen.generateHomeworkPool(st.runSeed, parts),
+      repairCases: procgen.generateRepairCases(st.runSeed),
+      dailyEvents: procgen.generateDailyEvents(st.runSeed),
+      uplinkContracts: procgen.generateUplinkContracts(st.runSeed)
+    };
+    return _cachedRunContent;
   }
 
   function clamp(v, lo, hi) {
@@ -36,12 +98,18 @@
     return 'item_' + st._uidSeq;
   }
 
-  function createInitialState(mode) {
+  function createInitialState(mode, traitId, customSeed) {
     const { sim } = deps();
+    const chosenTrait = traitId || 'clean_slate';
+    const seed = (customSeed !== undefined && customSeed !== null)
+      ? ((customSeed >>> 0) || 1)
+      : (((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1337);
     const st = {
       version: '0.2.0',
+      runSeed: seed,
       mode: mode === 'hardcore' ? 'hardcore' : 'standard',
       modeSelected: !!mode,
+      trait: chosenTrait,
       screen: 'phone', // 'phone' | 'school' | 'bench' | 'bios' | 'pc'
       day: 1,          // 1..6 (Вт 1 сен .. Вс 6 сен)
       timeMin: 450,    // 07:30
@@ -71,6 +139,9 @@
       level: 1,
       sp: 0,
       perks: [],
+      mastery: createEmptyMastery(),
+      weeklyActionCounts: {},
+      firstMilestones: {},
       inventory: [], // [{ uid, partId, broken, inspected, buyPrice, isUsed }]
       consumables: {
         paste: 0,
@@ -84,12 +155,18 @@
       schoolRetakeUsed: false,
       labHelpDoneToday: false,
       dinnerEatenToday: false,
+      studyDoneToday: false,
+      studyBuffReady: false,
+      choresDoneToday: false,
+      dailyEventsResolved: {},
+      hwOptLeakShieldUsed: false,
       benchUnlocked: false,
       technoUnlocked: false,
       hwUnlocked: false,
       fleaUnlocked: false,
       repairUnlocked: false,
       radioMarketVisited: false,
+      radioLots: [],
       ghostContacted: false,
       // Jobs & anti-plagiarism
       hwDoneToday: 0,
@@ -106,7 +183,7 @@
           from: 'Мама',
           day: 1,
           time: '07:30',
-          text: 'С 1 сентября! Учись хорошо: за «5» будем давать +400 ₽, за пятничную КР — премия +1 000 ₽. Ужин дома с 18:00 до 20:30.'
+          text: 'С первым сентября! За пятёрку дам 400 ₽, за контрольную в пятницу ещё 1 000 ₽. На нас двоих сегодня один талон. Поужинай дома с 18:00 до 20:30, я на смене поем.'
         },
         {
           id: 'msg_init_self',
@@ -124,7 +201,7 @@
         credits: 0,
         completed: [],
         upgrades: [],
-        activeContract: 'c1',
+        activeContract: 'c0',
         route: ['internic'],
         logsDirty: false,
         internicDirty: false,
@@ -144,11 +221,26 @@
       ],
       gameOver: null, // { code, title, reason, canRollback }
       victoryWeek1: false,
+      betaEnded: false,
       morningSnapshot: null,
       _uidSeq: 1
     };
 
+    // Применение стартовых Черт (Traits)
+    if (chosenTrait === 'tinkerer') {
+      st.money = 250;
+      st.consumables.multimeter = true;
+      st.mastery.hw = { xp: 60, rank: 1 };
+      st.transactions[0] = { day: 1, time: '07:30', delta: 250, label: 'Стартовый капитал (Технарь)' };
+    } else if (chosenTrait === 'street_dealer') {
+      st.money = 800;
+      st.rep.black = 15;
+      st.heat.alert = 10;
+      st.transactions[0] = { day: 1, time: '07:30', delta: 800, label: 'Стартовый капитал (Уличный делец)' };
+    }
+
     generateFleaLots(st);
+    generateRadioMarketLots(st);
     saveMorningSnapshot(st);
     return st;
   }
@@ -207,16 +299,63 @@
     return rounded;
   }
 
+  // Прогрессивная кривая XP: Δ(L→L+1) = 100 + 35*(L-1) + 5*(L-1)^2 (L1=0, L2=100, L3=240, L4=430...)
   function xpForLevel(lvl) {
     if (lvl <= 1) return 0;
-    if (lvl < LEVEL_THRESHOLDS.length) return LEVEL_THRESHOLDS[lvl];
-    return LEVEL_THRESHOLDS[LEVEL_THRESHOLDS.length - 1] + (lvl - 4) * 220;
+    let total = 0;
+    for (let l = 1; l < lvl; l++) {
+      total += 100 + 35 * (l - 1) + 5 * (l - 1) * (l - 1);
+    }
+    return total;
   }
 
-  function addXp(st, baseXp) {
+  function getMasteryRank(st, track) {
+    ensureProgressionFields(st);
+    return st.mastery[track] ? st.mastery[track].rank : 0;
+  }
+
+  function addMasteryXp(st, track, amount) {
+    ensureProgressionFields(st);
+    if (!track || !st.mastery[track] || !amount || amount <= 0) return { xp: 0, rank: 0, rankedUp: false };
+    const m = st.mastery[track];
+    const prevRank = m.rank;
+    m.xp += Math.round(amount);
+    let newRank = 0;
+    for (let r = MASTERY_THRESHOLDS.length - 1; r >= 0; r--) {
+      if (m.xp >= MASTERY_THRESHOLDS[r]) { newRank = r; break; }
+    }
+    m.rank = newRank;
+    return { xp: m.xp, rank: m.rank, rankedUp: m.rank > prevRank };
+  }
+
+  function getDiminishingFactor(st, actionKey) {
+    ensureProgressionFields(st);
+    if (!actionKey) return 1.0;
+    const count = (st.weeklyActionCounts[actionKey] || 0) + 1;
+    st.weeklyActionCounts[actionKey] = count;
+    if (count <= 2) return 1.0;
+    if (count <= 4) return 0.65;
+    return 0.35;
+  }
+
+  function addXp(st, baseXp, opts) {
+    ensureProgressionFields(st);
+    const o = opts || {};
     const mods = getActiveModifiers(st);
-    const mult = mods.wellRested ? 1.2 : 1.0;
-    const gained = Math.round(baseXp * mult);
+    let bonus = 0;
+    if (mods.wellRested) bonus += 0.20;
+    if (st.trait === 'night_owl' && isCurfewActive(st)) bonus += 0.15;
+    if (o.cleanBonus) bonus += 0.25;
+    if (o.perfectionistEligible && st.trait === 'perfectionist') bonus += 0.25;
+    if (o.firstTimeKey && !st.firstMilestones[o.firstTimeKey]) {
+      st.firstMilestones[o.firstTimeKey] = true;
+      bonus += 0.50;
+    }
+    if (o.track === 'code' && getMasteryRank(st, 'code') >= 5) bonus += 0.15;
+
+    const posMult = Math.min(1.6, 1.0 + bonus);
+    const dimMult = getDiminishingFactor(st, o.actionKey);
+    const gained = Math.max(1, Math.round(baseXp * posMult * dimMult));
     st.xp += gained;
     let leveledUp = false;
     while (st.xp >= xpForLevel(st.level + 1)) {
@@ -224,22 +363,96 @@
       st.sp += 1;
       leveledUp = true;
     }
-    return { gained, leveledUp, level: st.level, sp: st.sp };
+    let masteryRes = null;
+    if (o.track) {
+      const mAmount = Math.round((o.masteryXp != null ? o.masteryXp : baseXp) * dimMult);
+      masteryRes = addMasteryXp(st, o.track, mAmount);
+    }
+    return { gained, leveledUp, level: st.level, sp: st.sp, dimMult, mastery: masteryRes };
+  }
+
+  function canBuyPerk(st, perkId) {
+    ensureProgressionFields(st);
+    const { jobs } = deps();
+    const perk = jobs.getPerkById(perkId);
+    if (!perk) return { ok: false, reason: 'Перк не найден.' };
+    if (hasPerk(st, perkId)) return { ok: false, reason: 'Перк уже изучен.' };
+    if (st.sp < 1) return { ok: false, reason: 'Недостаточно очков навыков (SP).' };
+
+    const trackRank = getMasteryRank(st, perk.track);
+    const trackDef = jobs.getMasteryTrack ? jobs.getMasteryTrack(perk.track) : null;
+    const trackName = trackDef ? trackDef.name : perk.track;
+
+    if (perk.tier === 2) {
+      const hasParent = perk.requires ? hasPerk(st, perk.requires) : true;
+      const hasAltMastery = perk.minMasteryAlt && trackRank >= perk.minMasteryAlt;
+      if (!hasParent && !hasAltMastery) {
+        const req = jobs.getPerkById(perk.requires);
+        return {
+          ok: false,
+          reason: `Нужен «${req ? req.name : perk.requires}» или Мастерство ${trackName} R${perk.minMasteryAlt || 2}.`
+        };
+      }
+    } else if (perk.tier === 3) {
+      // Жёсткий порог Капстоуна: 2 перка в ветке + один из T2 + Мастерство R3
+      const branchOwned = jobs.PERKS.filter(p => p.branch === perk.branch && hasPerk(st, p.id)).length;
+      const minOwned = perk.minBranchOwned || 2;
+      const minMast = perk.minMastery || 3;
+      const hasT2 = !perk.requiresAny || perk.requiresAny.some(id => hasPerk(st, id));
+      if (branchOwned < minOwned || !hasT2 || trackRank < minMast) {
+        return {
+          ok: false,
+          reason: `Капстоун: нужно ${minOwned} перка в ветке (включая Т2) и Мастерство «${trackName}» R${minMast} (сейчас R${trackRank}).`
+        };
+      }
+    } else if (perk.requires && !hasPerk(st, perk.requires)) {
+      const req = jobs.getPerkById(perk.requires);
+      return { ok: false, reason: `Сначала изучи «${req ? req.name : perk.requires}».` };
+    }
+    return { ok: true, reason: '' };
   }
 
   function buyPerk(st, perkId) {
     const { jobs } = deps();
+    const check = canBuyPerk(st, perkId);
+    if (!check.ok) return { ok: false, msg: check.reason };
     const perk = jobs.getPerkById(perkId);
-    if (!perk) return { ok: false, msg: 'Перк не найден.' };
-    if (hasPerk(st, perkId)) return { ok: false, msg: 'Перк уже изучен.' };
-    if (st.sp < 1) return { ok: false, msg: 'Недостаточно очков навыков (SP).' };
-    if (perk.requires && !hasPerk(st, perk.requires)) {
-      const req = jobs.getPerkById(perk.requires);
-      return { ok: false, msg: `Сначала изучи перк «${req ? req.name : perk.requires}».` };
-    }
     st.sp -= 1;
     st.perks.push(perkId);
     return { ok: true, msg: `Изучен перк «${perk.name}»!` };
+  }
+
+  // Свободный Respec (как в Cyberpunk 2077 2.0): бесплатно возвращает все SP
+  function respecPerks(st) {
+    ensureProgressionFields(st);
+    const refunded = st.perks.length;
+    if (refunded === 0) return { ok: false, refunded: 0, msg: 'Нет изученных перков для сброса.' };
+    st.sp += refunded;
+    st.perks = [];
+    return { ok: true, refunded, msg: `Перки сброшены! Возвращено ${refunded} SP.` };
+  }
+
+  // Починка бракованной б/у детали (открывается перком hw_solder «Паяльник и BIOS»)
+  function repairBrokenPart(st, uid) {
+    ensureProgressionFields(st);
+    const { parts } = deps();
+    if (!hasPerk(st, 'hw_solder')) {
+      return { ok: false, msg: 'Для починки деталей нужен перк «Паяльник и BIOS» (Железячник Т2-Б).' };
+    }
+    const item = st.inventory.find(i => i.uid === uid);
+    if (!item) return { ok: false, msg: 'Деталь не найдена в инвентаре.' };
+    if (!item.broken) return { ok: false, msg: 'Эта деталь уже исправна.' };
+    const def = parts.getPartById(item.partId);
+    item.broken = false;
+    item.inspected = true;
+    const sleepDelta = (st.trait === 'night_owl' && isCurfewActive(st)) ? -6 : -10;
+    adjustStats(st, { sleep: sleepDelta, stress: +8 });
+    const xpRes = addXp(st, 25, { track: 'hw', masteryXp: 35, actionKey: 'solder_fix', firstTimeKey: 'first_solder' });
+    advanceTime(st, 60);
+    return {
+      ok: true,
+      msg: `Перепаяно «${def ? def.name : item.partId}» — деталь исправна! (1 ч, +${xpRes.gained} XP, Железо +35).`
+    };
   }
 
   function recalcGpa(st) {
@@ -252,13 +465,35 @@
   }
 
   function adjustStats(st, delta) {
-    if (delta.sleep) st.stats.sleep = clamp(Math.round(st.stats.sleep + delta.sleep), 0, 100);
+    ensureProgressionFields(st);
+    if (delta.sleep) {
+      let sDelta = delta.sleep;
+      if (sDelta < 0 && st.trait === 'night_owl' && isCurfewActive(st)) {
+        sDelta = Math.round(sDelta * 0.6);
+      }
+      st.stats.sleep = clamp(Math.round(st.stats.sleep + sDelta), 0, 100);
+    }
     if (delta.hunger) st.stats.hunger = clamp(Math.round(st.stats.hunger + delta.hunger), 0, 100);
     if (delta.stress) st.stats.stress = clamp(Math.round(st.stats.stress + delta.stress), 0, 100);
-    if (delta.white) st.rep.white = clamp(Math.round(st.rep.white + delta.white), 0, 100);
+    if (delta.white) {
+      let wDelta = delta.white;
+      if (wDelta > 0 && st.trait === 'street_dealer') wDelta = Math.max(1, Math.round(wDelta * 0.75));
+      st.rep.white = clamp(Math.round(st.rep.white + wDelta), 0, 100);
+    }
     if (delta.black) st.rep.black = clamp(Math.round(st.rep.black + delta.black), 0, 100);
-    if (delta.alert) st.heat.alert = clamp(Math.round(st.heat.alert + delta.alert), 0, 100);
-    if (delta.cyber) st.heat.cyber = clamp(Math.round(st.heat.cyber + delta.cyber), 0, 100);
+    if (delta.alert) {
+      let aDelta = delta.alert;
+      if (aDelta > 0 && getMasteryRank(st, 'opsec') >= 3) aDelta = Math.max(1, Math.round(aDelta * 0.9));
+      st.heat.alert = clamp(Math.round(st.heat.alert + aDelta), 0, 100);
+    }
+    if (delta.cyber) {
+      let cDelta = delta.cyber;
+      if (cDelta > 0) {
+        if (hasPerk(st, 'gh_decoy')) cDelta = Math.max(1, Math.round(cDelta * 0.75));
+        if (getMasteryRank(st, 'opsec') >= 5) cDelta = Math.max(1, Math.round(cDelta * 0.85));
+      }
+      st.heat.cyber = clamp(Math.round(st.heat.cyber + cDelta), 0, 100);
+    }
   }
 
   function advanceTime(st, minutes) {
@@ -318,6 +553,124 @@
       });
     }
     st.fleaLots = lots;
+  }
+
+  function generateRadioMarketLots(st, rng) {
+    const { parts, procgen } = deps();
+    const rand = rng || (procgen ? procgen.makeRng((st.runSeed ^ 0x9999) >>> 0) : Math.random);
+    const specials = ['mb_a320', 'cpu_ath3000', 'ram_ddr4_8', 'ssd_sata240', 'psu_aero450', 'cool_frost95'];
+    const pool = specials.map(id => parts.getPartById(id)).filter(Boolean);
+    const lots = [];
+    for (let i = 0; i < 3 && pool.length > 0; i++) {
+      const idx = Math.floor(rand() * pool.length);
+      const p = pool.splice(idx, 1)[0];
+      const discPrice = Math.round(p.price * 0.78);
+      lots.push({
+        lotId: nextUid(st),
+        partId: p.id,
+        price: discPrice,
+        broken: false,
+        inspected: true,
+        isRadioSpecial: true
+      });
+    }
+    st.radioLots = lots;
+  }
+
+  function buyRadioLot(st, lotId) {
+    const { parts } = deps();
+    if (st.day !== 5 || st.timeMin < 660 || st.timeMin > 1020) {
+      return { ok: false, msg: 'Радиорынок открыт только в Субботу с 11:00 до 17:00!' };
+    }
+    const idx = (st.radioLots || []).findIndex(l => l.lotId === lotId);
+    if (idx === -1) return { ok: false, msg: 'Лот уже разобрали.' };
+    const lot = st.radioLots[idx];
+    if (st.money < lot.price) return { ok: false, msg: `Недостаточно средств (нужно ${lot.price} ₽).` };
+    const def = parts.getPartById(lot.partId);
+    addMoney(st, -lot.price, `Радиорынок: ${def ? def.name : lot.partId}`);
+    st.inventory.push({
+      uid: nextUid(st),
+      partId: lot.partId,
+      broken: false,
+      inspected: true,
+      buyPrice: lot.price,
+      isUsed: true
+    });
+    st.radioLots.splice(idx, 1);
+    st.radioMarketVisited = true;
+    advanceTime(st, 20);
+    return { ok: true, msg: `Куплено на Радиорынке: ${def ? def.name : lot.partId} за ${lot.price} ₽!` };
+  }
+
+  // --- Вечерние и выходные активности + ежедневные микрособытия ---
+  function doRestActivity(st) {
+    adjustStats(st, { stress: -18, sleep: -4 });
+    advanceTime(st, 60);
+    return { ok: true, msg: 'Прогулка и музыка (1 ч): Стресс −18, Сон −4.' };
+  }
+
+  function doStudyPrep(st) {
+    const { cal } = deps();
+    const dayInfo = cal.getDayInfo(st.day);
+    if (dayInfo.isWeekend) return { ok: false, msg: 'В выходные уроков нет — лучше займись сборкой или ремонтом.' };
+    if (st.studyDoneToday) return { ok: false, msg: 'Сегодня ты уже повторял конспект.' };
+    if (!st.schoolDoneToday) return { ok: false, msg: 'Сначала сходи на сегодняшний урок в Кабинет 407.' };
+    st.studyDoneToday = true;
+    st.studyBuffReady = true;
+    adjustStats(st, { sleep: -10, stress: +4 });
+    const xpRes = addXp(st, 25, { track: 'code', masteryXp: 20, actionKey: 'study_prep' });
+    addMasteryXp(st, 'hw', 15);
+    advanceTime(st, 60);
+    return { ok: true, msg: `Повторил тему 1.1 (1 ч): +${xpRes.gained} XP, бафф «Подготовлен» на следующий урок (+15% времени, +1 прощённая ошибка)!` };
+  }
+
+  function doHouseChores(st) {
+    if (st.choresDoneToday) return { ok: false, msg: 'Сегодня ты уже помог дома.' };
+    st.choresDoneToday = true;
+    adjustStats(st, { white: +6, stress: -6, sleep: -10, hunger: -5 });
+    const xpRes = addXp(st, 15, { track: 'social', masteryXp: 15, actionKey: 'chores' });
+    advanceTime(st, 60);
+    return { ok: true, msg: `Помощь по дому (1 ч): Белая реп. +6, Стресс −6, +${xpRes.gained} XP.` };
+  }
+
+  function resolveDailyEvent(st, choiceIdx) {
+    ensureProgressionFields(st);
+    const content = getRunContent(st);
+    const ev = content.dailyEvents && content.dailyEvents[st.day];
+    if (!ev) return { ok: false, msg: 'Сегодня событий нет.' };
+    if (st.dailyEventsResolved[st.day]) return { ok: false, msg: 'Событие дня уже завершено.' };
+    const ch = ev.choices[choiceIdx];
+    if (!ch) return { ok: false, msg: 'Некорректный выбор.' };
+
+    st.dailyEventsResolved[st.day] = true;
+    const ef = ch.effect || {};
+    if (ef.money) addMoney(st, ef.money, ev.title);
+    if (ef.paste) st.consumables.paste += ef.paste;
+    adjustStats(st, {
+      sleep: ef.sleep || 0,
+      hunger: ef.hunger || 0,
+      stress: ef.stress || 0,
+      white: ef.white || 0,
+      black: ef.black || 0,
+      alert: ef.alert || 0
+    });
+    if (ef.xp) addXp(st, ef.xp, { actionKey: 'daily_event' });
+    if (ef.mastery) {
+      for (const k of Object.keys(ef.mastery)) {
+        addMasteryXp(st, k, ef.mastery[k]);
+      }
+    }
+    checkGameOver(st);
+    return { ok: true, msg: `${ev.title}: ${ch.label}` };
+  }
+
+  function finishBetaWeek(st) {
+    if (st.day < 6 || !st.pc.postPassed || !st.pc.bootReady) {
+      return { ok: false, msg: 'Завершить Первую неделю можно в Воскресенье после сборки и запуска ПК.' };
+    }
+    st.betaEnded = true;
+    st.victoryWeek1 = true;
+    return { ok: true, betaEnded: true, msg: 'Первая неделя завершена!' };
   }
 
   function saveMorningSnapshot(st) {
@@ -453,15 +806,17 @@
     return { ok: false, msg: 'Неизвестный тип еды.' };
   }
 
-  // --- Сон и переход к следующему дню (GDD v0.2 §4.1) ---
+    // --- Сон и переход к следующему дню (GDD v0.2 §4.1) ---
   function sleepUntilMorning(st) {
     const { cal } = deps();
     if (st.day >= 6) {
-      // В воскресенье спать после 23:59 нельзя если ПК не готов
+      // В воскресенье завершаем неделю: если ПК готов — экран конца беты, иначе провал дедлайна
       st.timeMin = 1439;
       checkGameOver(st);
       if (st.gameOver) return { ok: false, msg: st.gameOver.reason };
-      return { ok: true, msg: 'Воскресенье завершено! ПК собран и готов к работе в Uplink.' };
+      st.betaEnded = true;
+      st.victoryWeek1 = true;
+      return { ok: true, betaEnded: true, msg: 'Воскресенье завершено! Конец Первой недели.' };
     }
 
     // Проверка антиплагиата и критических состояний перед новым днём
@@ -515,10 +870,13 @@
     st.schoolDoneToday = false;
     st.labHelpDoneToday = false;
     st.dinnerEatenToday = false;
+    st.studyDoneToday = false;
+    st.choresDoneToday = false;
     st.hwDoneToday = 0;
     st.screen = 'phone';
 
-    adjustStats(st, { sleep: sleepGain, stress: stressDrop, hunger: -15 });
+    const sleepDelta = (st.trait === 'night_owl' && !nextDayInfo.isWeekend) ? sleepGain - 10 : sleepGain;
+    adjustStats(st, { sleep: sleepDelta, stress: stressDrop, hunger: -15 });
 
     // Проверка антиплагиата на следующее утро (≥2 быстрых ДЗ в одном классе без перка gh_clean)
     let plagiarismCaught = false;
@@ -613,18 +971,34 @@
       else { basePay = 0; xpGain = 5; adjustStats(st, { alert: +15, white: -6 }); }
     }
 
-    // Бонусы Белой репутации >= 35 (+100 ₽ за «5») и Отличник (+25%), но На карандаше (< 3.0) = без премии
+    // Бонусы Белой репутации >= 35 (+100 ₽ за «5»), Отличник (+25%), Перфекционист (+150 ₽ за «5»)
     if (mods.onWatch) {
       basePay = 0;
     } else if (basePay > 0) {
       if (mods.honors) basePay = Math.round(basePay * 1.25);
       if (clampedGrade === 5 && st.rep.white >= 35) basePay += 100;
+      if (clampedGrade === 5 && st.trait === 'perfectionist') basePay += 150;
+    }
+
+    // Перфекционист: «2» или «3» дают +12 Стресса
+    if (st.trait === 'perfectionist' && clampedGrade <= 3) {
+      adjustStats(st, { stress: +12 });
     }
 
     if (basePay > 0) {
       addMoney(st, basePay, `${isExam ? 'Премия за КР' : 'Карманные за урок'} («${clampedGrade}»)`);
     }
-    const xpRes = addXp(st, xpGain);
+    const usedCheat = !!(opts && opts.usedCheat);
+    const cleanBonus = !usedCheat && clampedGrade === 5;
+    const masteryBase = usedCheat ? Math.round(xpGain * 0.5) : xpGain;
+    const xpRes = addXp(st, xpGain, {
+      track: 'code',
+      masteryXp: Math.round(masteryBase * 0.6),
+      cleanBonus,
+      perfectionistEligible: clampedGrade === 5
+    });
+    // Уроки ФРП 1.1 также качают Мастерство Железа
+    addMasteryXp(st, 'hw', Math.round(masteryBase * 0.5));
     checkGameOver(st);
 
     return { grade: clampedGrade, pay: basePay, xp: xpRes };
@@ -645,7 +1019,8 @@
     st.labHelpDoneToday = true;
     addMoney(st, pay, 'Помощь в кабинете инф.');
     adjustStats(st, { sleep: sleepCost, hunger: -10, stress: -5, white: +8, alert: -12 });
-    const xpRes = addXp(st, 30);
+    const xpRes = addXp(st, 30, { track: 'social', masteryXp: 25, actionKey: 'lab_help' });
+    addMasteryXp(st, 'hw', 15);
     advanceTime(st, 90);
 
     // При Белой >= 60 Марья Ивановна может выдать списанный расходник
@@ -657,20 +1032,26 @@
     return { ok: true, msg: `Помощь в кабинете: +${pay} ₽, Белая +8, ALERT −12%, +${xpRes.gained} XP.${bonusMsg}` };
   }
 
-  // --- Заказ на ДЗ однокласснику (быстро vs уникально + антиплагиат) ---
-  function doHomeworkJob(st, hwId, style) {
-    const { jobs } = deps();
+    // --- Заказ на ДЗ однокласснику (быстро vs уникально с мини-задачей + антиплагиат) ---
+  function doHomeworkJob(st, hwId, style, quizScore) {
+    const content = getRunContent(st);
+    const pool = content.homeworkPool || deps().jobs.HOMEWORK_POOL;
     if (!st.hwUnlocked) return { ok: false, msg: 'Заказы на ДЗ откроются после урока в Среду.' };
     const maxPerDay = hasPerk(st, 'br_word') ? 3 : 2;
     if (st.hwDoneToday >= maxPerDay) {
       return { ok: false, msg: `Лимит заказов на ДЗ на сегодня исчерпан (${maxPerDay}/день).` };
     }
-    const hw = jobs.HOMEWORK_POOL.find(h => h.id === hwId);
+    const hw = pool.find(h => h.id === hwId);
     if (!hw) return { ok: false, msg: 'Заказ не найден.' };
 
     const isFast = style === 'fast';
     const mods = getActiveModifiers(st);
     let pay = isFast ? 500 : 650;
+    if (!isFast && typeof quizScore === 'number') {
+      if (quizScore === 1) pay = Math.round(pay * 0.8);
+      else if (quizScore <= 0) pay = Math.round(pay * 0.55);
+    }
+    if (!isFast && hasPerk(st, 'cd_snippets')) pay = Math.round(pay * 1.15);
     if (mods.coldHead) pay = Math.round(pay * 1.15);
     if (hasPerk(st, 'br_word')) pay = Math.round(pay * 1.25);
 
@@ -693,7 +1074,13 @@
       black: isFast ? +6 : +5,
       alert: alertGain
     });
-    const xpRes = addXp(st, isFast ? 30 : 40);
+    let baseHwXp = isFast ? 25 : (hasPerk(st, 'cd_snippets') ? 46 : 40);
+    if (!isFast && typeof quizScore === 'number' && quizScore >= 2) baseHwXp += 15;
+    const xpRes = addXp(st, baseHwXp, {
+      track: isFast ? 'social' : 'code',
+      masteryXp: isFast ? 20 : 35,
+      actionKey: isFast ? 'hw_fast' : 'hw_unique'
+    });
     advanceTime(st, isFast ? 60 : 120);
 
     return {
@@ -777,20 +1164,26 @@
     if (lot.haggleTries === 1 && hasHagglePerk) {
       const disc = hasMeter ? 0.25 : 0.18;
       lot.price = Math.round(lot.basePrice * (1 - disc));
+      addXp(st, 18, { track: 'social', masteryXp: 25, actionKey: 'haggle' });
       return { ok: true, price: lot.price, msg: hasMeter ? jobs.HAGGLE_REPLIES.multimeterBonus : jobs.HAGGLE_REPLIES.success[0] };
     }
 
     const roll = rand();
-    const successChance = (hasMeter ? 0.72 : 0.55) - (lot.haggleTries - 1) * 0.22;
+    const traitMod = st.trait === 'tinkerer' ? -0.05 : 0;
+    const socialMod = getMasteryRank(st, 'social') >= 1 ? 0.05 : 0;
+    const successChance = (hasMeter ? 0.72 : 0.55) + traitMod + socialMod - (lot.haggleTries - 1) * 0.22;
     if (roll < successChance) {
       const disc = Math.min(0.25, 0.15 + (hasMeter ? 0.07 : 0) + (lot.haggleTries - 1) * 0.05);
       lot.price = Math.round(lot.basePrice * (1 - disc));
+      addXp(st, 18, { track: 'social', masteryXp: 25, actionKey: 'haggle' });
       return {
         ok: true,
         price: lot.price,
         msg: hasMeter ? jobs.HAGGLE_REPLIES.multimeterBonus : jobs.HAGGLE_REPLIES.success[lot.haggleTries % jobs.HAGGLE_REPLIES.success.length]
       };
     }
+
+    if (st.trait === 'perfectionist') adjustStats(st, { stress: +12 });
 
     // Провал торга — риск ЧС (если не первая попытка с перком)
     if (lot.haggleTries >= 2 || (!hasHagglePerk && roll > 0.82)) {
@@ -833,19 +1226,27 @@
 
     let sellPrice;
     if (item.broken) {
-      sellPrice = Math.max(150, Math.round((item.buyPrice || def.price) * 0.35));
+      const brokenMult = hasPerk(st, 'br_gray') ? 0.65 : 0.35;
+      sellPrice = Math.max(150, Math.round((item.buyPrice || def.price) * brokenMult));
     } else if (item.isUsed && item.inspected) {
       const margin = Math.min(800, Math.max(350, Math.round(def.price * 0.35)));
       sellPrice = (item.buyPrice || def.price) + margin;
     } else {
       sellPrice = Math.round((item.buyPrice || def.price) * 0.75);
     }
+    if (getMasteryRank(st, 'social') >= 3) sellPrice = Math.round(sellPrice * 1.1);
 
+    const instant = hasPerk(st, 'br_gray');
     st.inventory.splice(idx, 1);
     addMoney(st, sellPrice, `Перепродажа: ${def.name}`);
-    adjustStats(st, { sleep: -10, stress: +5, black: +4 });
-    advanceTime(st, 60);
-    return { ok: true, sellPrice, msg: `Продано «${def.name}» за ${sellPrice} ₽ (1 ч, Чёрная +4).` };
+    adjustStats(st, { sleep: instant ? 0 : -10, stress: +5, black: +4 });
+    const xpRes = addXp(st, 20, { track: 'social', masteryXp: 25, actionKey: 'resell' });
+    if (!instant) advanceTime(st, 60);
+    return {
+      ok: true,
+      sellPrice,
+      msg: `Продано «${def.name}» за ${sellPrice} ₽ (${instant ? '0 ч · Серая схема' : '1 ч'}, Чёрная +4, +${xpRes.gained} XP).`
+    };
   }
 
   // Субботний Радиорынок: «Коробка с разборки — 800 ₽» (2–3 случайные б/у детали)
@@ -885,7 +1286,8 @@
     if (!isLastChance && st.rep.black < 55 && st.day < 5) {
       return { ok: false, msg: 'Дядя Слава даёт кредит при Чёрной репутации ≥ 55 или на Радиорынке в Субботу.' };
     }
-    const debtAdded = Math.round(loan * 1.3); // +30%
+    const rate = getMasteryRank(st, 'social') >= 5 ? 1.15 : 1.3;
+    const debtAdded = Math.round(loan * rate); // +30% (или +15% при Социум R5)
     st.debt += debtAdded;
     st.slavaLoanActive = true;
     st.slavaGrayContractDue = true;
@@ -909,11 +1311,15 @@
 
   // --- Ремонт ПК соседей (начало и завершение) ---
   function startRepairJob(st, caseId) {
-    const { jobs } = deps();
+    const content = getRunContent(st);
+    const cases = content.repairCases || deps().jobs.REPAIR_CASES;
     if (!st.repairUnlocked) return { ok: false, msg: 'Заказы на ремонт откроются в Четверг.' };
+    if (st.repairCompletedIds.includes(caseId)) {
+      return { ok: false, msg: 'Этот заказ на ремонт уже выполнен!' };
+    }
     const mods = getActiveModifiers(st);
     if (mods.hungry) return { ok: false, msg: 'Ты слишком голоден (<20) — тяжёлый ремонт заблокирован!' };
-    const c = jobs.REPAIR_CASES.find(r => r.id === caseId);
+    const c = cases.find(r => r.id === caseId);
     if (!c) return { ok: false, msg: 'Заказ не найден.' };
     if (st.rep.white < c.minWhiteRep) {
       return { ok: false, msg: `Нужна Белая репутация ≥ ${c.minWhiteRep}.` };
@@ -921,6 +1327,7 @@
     st.activeRepair = {
       caseId: c.id,
       rig: JSON.parse(JSON.stringify(c.initialRig)),
+      diagnosed: { visual: false, power: false, post: false },
       leaked: false
     };
     st.screen = 'bench';
@@ -928,9 +1335,10 @@
   }
 
   function finishRepairJob(st, success, leakedFile) {
-    const { jobs } = deps();
+    const content = getRunContent(st);
+    const cases = content.repairCases || deps().jobs.REPAIR_CASES;
     if (!st.activeRepair) return { ok: false, msg: 'Нет активного ремонта.' };
-    const c = jobs.REPAIR_CASES.find(r => r.id === st.activeRepair.caseId);
+    const c = cases.find(r => r.id === st.activeRepair.caseId);
     const mods = getActiveModifiers(st);
     const sleepCost = mods.wellFed ? -16 : -22;
 
@@ -939,14 +1347,21 @@
       let pay = (c.eliteReward && st.rep.white >= 80) ? c.eliteReward : c.reward;
       if (mods.coldHead) pay = Math.round(pay * 1.15);
       if (hasPerk(st, 'br_word')) pay = Math.round(pay * 1.25);
+      if (st.trait === 'perfectionist') pay += 150;
       addMoney(st, pay, `Ремонт ПК: ${c.client}`);
       adjustStats(st, { sleep: sleepCost, hunger: -15, stress: +10, white: +7 });
       if (!st.repairCompletedIds.includes(c.id)) st.repairCompletedIds.push(c.id);
-      const xpRes = addXp(st, 45);
+      const xpRes = addXp(st, 50, {
+        track: 'hw',
+        masteryXp: 55,
+        actionKey: 'repair',
+        perfectionistEligible: true
+      });
       let extra = '';
       if (leakedFile && c.leakEvent) {
         addMoney(st, c.leakEvent.reward, 'Слив найденного файла');
         adjustStats(st, { white: -10, black: +12, cyber: +10, stress: +10 });
+        addMasteryXp(st, 'opsec', 20);
         extra = ` + Слив файла (+${c.leakEvent.reward} ₽, CYBER HEAT +10%)!`;
       }
       advanceTime(st, 120);
@@ -958,7 +1373,8 @@
         st.debt += Math.abs(st.money);
         st.money = 0;
       }
-      adjustStats(st, { sleep: sleepCost, hunger: -15, stress: +18, white: -8 });
+      const failStress = st.trait === 'perfectionist' ? +30 : +18;
+      adjustStats(st, { sleep: sleepCost, hunger: -15, stress: failStress, white: -8 });
       advanceTime(st, 120);
       return { ok: false, msg: 'Ремонт провален! Неустойка −600 ₽ (при нехватке ушло в долг).' };
     }
@@ -971,7 +1387,8 @@
     const rand = rng || Math.random;
     const noise = sim.computeNoise(st.pc, st.perks, !!isPostTest);
     const prob = clamp(noise / 140, 0.05, 0.75);
-    const windowMs = hasPerk(st, 'gh_silent') ? 4500 : 2500;
+    const opsecBonusMs = getMasteryRank(st, 'opsec') >= 1 ? 500 : 0;
+    const windowMs = (hasPerk(st, 'gh_silent') ? 4500 : 2500) + opsecBonusMs;
     return {
       triggered: rand() < prob,
       noise,
@@ -983,13 +1400,15 @@
   function resolveNightStealth(st, caught) {
     if (!caught) {
       adjustStats(st, { stress: +5 });
-      return { ok: true, msg: 'Успел притвориться спящим! Родители закрыли дверь (Стресс +5).' };
+      const xpRes = addXp(st, 15, { track: 'opsec', masteryXp: 30, actionKey: 'night_stealth' });
+      return { ok: true, msg: `Успел притвориться спящим! Родители закрыли дверь (Стресс +5, +${xpRes.gained} XP, Стелс +30).` };
     }
-    adjustStats(st, { alert: +20, stress: +15 });
+    const alertHit = hasPerk(st, 'gh_decoy') ? +10 : +20;
+    adjustStats(st, { alert: alertHit, stress: +15 });
     checkGameOver(st);
     return {
       ok: false,
-      msg: 'ПОЙМАН НОЧЬЮ! Принудительный отбой, ALERT +20%, Стресс +15.'
+      msg: `ПОЙМАН НОЧЬЮ! Принудительный отбой, ALERT +${alertHit}%, Стресс +15.`
     };
   }
 
@@ -1014,6 +1433,13 @@
       xp: st.xp,
       level: st.level,
       sp: st.sp,
+      trait: st.trait || 'clean_slate',
+      mastery: {
+        hw: getMasteryRank(st, 'hw'),
+        code: getMasteryRank(st, 'code'),
+        opsec: getMasteryRank(st, 'opsec'),
+        social: getMasteryRank(st, 'social')
+      },
       perks: st.perks.slice(),
       inventory: st.inventory.map(i => i.partId),
       pc: {
@@ -1062,22 +1488,24 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.version === '0.2.0') return parsed;
+          if (parsed && parsed.version === '0.2.0') return ensureProgressionFields(parsed);
         }
       }
     } catch (_) {}
     return createInitialState(null);
   }
 
-  function resetState(mode) {
-    const fresh = createInitialState(mode);
+  function resetState(mode, traitId) {
+    const fresh = createInitialState(mode, traitId);
     saveState(fresh);
     return fresh;
   }
 
   root.UplinkState = {
     STORAGE_KEY,
+    MASTERY_THRESHOLDS,
     createInitialState,
+    ensureProgressionFields,
     formatTime,
     nextUid,
     hasPerk,
@@ -1086,9 +1514,14 @@
     isCurfewActive,
     addMoney,
     pushMessage,
+    getMasteryRank,
+    addMasteryXp,
     addXp,
     xpForLevel,
+    canBuyPerk,
     buyPerk,
+    respecPerks,
+    repairBrokenPart,
     recalcGpa,
     adjustStats,
     advanceTime,
@@ -1115,6 +1548,14 @@
     rollNightStealth,
     resolveNightStealth,
     exportGameState,
+    getRunContent,
+    generateRadioMarketLots,
+    buyRadioLot,
+    doRestActivity,
+    doStudyPrep,
+    doHouseChores,
+    resolveDailyEvent,
+    finishBetaWeek,
     saveState,
     loadState,
     resetState

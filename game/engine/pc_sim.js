@@ -124,10 +124,15 @@
     return total;
   }
 
-  function computeTemps(pc, load) {
+  function computeTemps(pc, load, opts) {
     const cpu = partDef(pc.installed.cpu);
     const cooler = partDef(pc.installed.cooler);
     if (!cpu) return { idleC: 25, loadC: 25, critical: false, ocUnstable: false };
+
+    const perks = opts && opts.perks ? opts.perks : null;
+    const mastery = opts && opts.mastery ? opts.mastery : null;
+    const hwRank = (mastery && mastery.hw) ? mastery.hw.rank : 0;
+    const masteryCoolBonus = hwRank >= 3 ? 5 : 0;
 
     const cpuTdp = cpu.tdp || 65;
     const coolerW = (cooler && !pc.installed.cooler.broken) ? (cooler.coolingW || 65) : 18;
@@ -135,18 +140,17 @@
     const ocMult = pc.ocPercent === 30 ? 1.6 : pc.ocPercent === 20 ? 1.4 : pc.ocPercent === 10 ? 1.25 : 1.0;
     const clampedLoad = Math.max(0, Math.min(1, load === undefined ? 0.2 : load));
 
-    // Формулы из GDD v0.2 §5.3:
-    // T_idle = 34 + (CPU_TDP * 0.35) - (Cooler_W * 0.15)
-    const idleC = Math.round(34 + (cpuTdp * 0.35) - (coolerW * 0.15));
-    // T_load = T_idle + (CPU_TDP * ocMult * load * 0.65) * pasteFactor * (65 / Cooler_W)
+    // Формулы из GDD v0.2 §5.3 + Мастерство Железа R3 (−5°C)
+    const idleC = Math.max(22, Math.round(34 + (cpuTdp * 0.35) - (coolerW * 0.15) - masteryCoolBonus));
     const rawLoad = idleC + (cpuTdp * ocMult * clampedLoad * 0.65) * pasteFactor * (65 / coolerW);
     const loadC = Math.round(rawLoad);
 
     const noCoolerOrPaste = !cooler || pc.installed.cooler.broken || !pc.pasteApplied;
     const critical = noCoolerOrPaste || loadC >= 105;
-    const ocUnstable = pc.ocPercent > 0 && loadC > 88;
+    const ocLimit = 88 + (perks && perks.includes('hw_solder') ? 8 : 0) + (hwRank >= 5 ? 6 : 0);
+    const ocUnstable = pc.ocPercent > 0 && loadC > ocLimit;
 
-    return { idleC, loadC, critical, ocUnstable, noCoolerOrPaste };
+    return { idleC, loadC, critical, ocUnstable, noCoolerOrPaste, ocLimit };
   }
 
   function supportsOverclock(pc) {
@@ -155,12 +159,16 @@
     return !!(mb && mb.supportsOc && cpu && cpu.supportsOc);
   }
 
-  function getPythonStepLimit(pc, perks) {
+  function getPythonStepLimit(pc, perks, mastery) {
     const cpu = partDef(pc.installed.cpu);
     const base = cpu ? (cpu.pythonSteps || 350) : 350;
     const ocStepMult = 1 + (pc.ocPercent || 0) / 100;
     const optBonus = (perks && perks.includes('hw_opt')) ? 150 : 0;
-    return Math.round(base * ocStepMult) + optBonus;
+    const snipBonus = (perks && perks.includes('cd_snippets')) ? 100 : 0;
+    const codeRank = (mastery && mastery.code) ? mastery.code.rank : 0;
+    const mastBonus = codeRank >= 5 ? 150 : codeRank >= 3 ? 100 : codeRank >= 1 ? 50 : 0;
+    const runtimeMult = (perks && perks.includes('cd_runtime')) ? 1.5 : 1.0;
+    return Math.round((Math.round(base * ocStepMult) + optBonus + snipBonus + mastBonus) * runtimeMult);
   }
 
   // Порядок проверок POST при нажатии POWER ON (GDD v0.2 §5.3)
@@ -300,18 +308,23 @@
   }
 
   // Task Manager CYBER-OS (GDD v0.2 §5.4)
-  function computeTaskManager(pc, processes, perks) {
+  function computeTaskManager(pc, processes, perks, mastery) {
     const ramTotalGb = Math.max(0.5, computeRamTotalGb(pc) || pc.ramTotalGb || 0);
     const hasOpt = !!(perks && perks.includes('hw_opt'));
+    const hasRuntime = !!(perks && perks.includes('cd_runtime'));
+    const hasLowLevel = !!(perks && perks.includes('cd_lowlevel'));
     let ramUsedGb = 0;
     let cpuPct = 0;
 
     for (const proc of processes) {
       if (!proc.running) continue;
       let r = proc.ramGb;
-      if (proc.id === 'kernel' && hasOpt) r = 1.0;
+      if (proc.id === 'kernel' && hasOpt) r = 0.95;
+      if (proc.id === 'terminal' && hasRuntime) r = 0.2;
+      let c = proc.cpuPct;
+      if (proc.id === 'terminal' && hasLowLevel) c = Math.round(c * 0.8);
       ramUsedGb += r;
-      cpuPct += proc.cpuPct;
+      cpuPct += c;
     }
 
     ramUsedGb = Math.round(ramUsedGb * 100) / 100;
@@ -325,7 +338,7 @@
     const swap = !oom && ramPct >= 85;
     const speedPenalty = oom ? 0 : swap ? (isSsd ? 0.15 : 0.40) : 0;
 
-    const temps = computeTemps(pc, cpuPct / 100);
+    const temps = computeTemps(pc, cpuPct / 100, { perks, mastery });
     const thermalShutdown = temps.loadC >= 105;
 
     return {
@@ -343,17 +356,20 @@
     };
   }
 
-  // Проверка 5 кейсов ремонта ПК соседей (GDD v0.2 §6.4)
+  // Проверка 7 кейсов ремонта ПК соседей (GDD v0.2 §6.4 + расширение беты)
   function checkRepairRig(rig, caseDef) {
     if (!rig || !caseDef) return { ok: false, beep: 'none', msg: 'Нет активного заказа на ремонт.' };
     if (rig.pwrSwLoose || rig.psuDead) {
-      return { ok: false, beep: 'none', msg: 'Тишина: кнопка питания (PWR_SW) не подключена или БП не прозвонён!' };
+      return { ok: false, beep: 'none', msg: 'Тишина, кулеры стоят: кнопка питания (PWR_SW) не подключена или БП не прозвонён!' };
     }
     if (rig.cpu4Loose) {
-      return { ok: false, beep: 'none', msg: 'Кулеры крутятся, POST молчит: кабель 4/8-pin CPU не подключён!' };
+      return { ok: false, beep: 'none', msg: 'Кулеры крутятся, экран чёрный, POST молчит: кабель 4/8-pin CPU не подключён!' };
     }
-    if (rig.ramLoose || rig.wrongRam) {
-      return { ok: false, beep: '3_short', msg: 'POST: 3 коротких писка — планка RAM не переустановлена!' };
+    if (rig.wrongRam) {
+      return { ok: false, beep: '3_short', msg: 'POST: 3 коротких писка — в слот вставлена несовместимая планка RAM!' };
+    }
+    if (rig.ramLoose) {
+      return { ok: false, beep: '3_short', msg: 'POST: 3 коротких писка — планка RAM отошла или окислилась!' };
     }
     if (rig.dusty) {
       return { ok: false, beep: '1_short', msg: 'ПК стартовал, но кулер забит пылью (+15°C перегрев)! Продуй сжатым воздухом.' };
@@ -361,8 +377,11 @@
     if (!rig.pasteApplied) {
       return { ok: false, beep: '1_short', msg: 'Перегрев в BIOS (>100°C)! Нанеси свежую термопасту.' };
     }
-    if (rig.sataLoose || rig.bootPriority !== 'drive') {
-      return { ok: false, beep: '1_short', msg: 'NO BOOTABLE DEVICE FOUND — подключи кабель SATA и проверь Boot Priority!' };
+    if (rig.sataLoose) {
+      return { ok: false, beep: '1_short', msg: 'NO BOOTABLE DEVICE FOUND — не подключён кабель SATA накопителя!' };
+    }
+    if (rig.bootPriority !== 'drive') {
+      return { ok: false, beep: '1_short', msg: 'NO BOOTABLE DEVICE FOUND — в BIOS сбит порядок загрузки (Boot Priority: USB)!' };
     }
     return {
       ok: true,
